@@ -48,7 +48,7 @@ const SEED_REQUESTS = {
 function StatusBadge({ status }) {
   if (status === "Disetujui") {
     return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-950 border border-emerald-500/35">
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold neu-inset text-emerald-800">
         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
         <span>{status}</span>
       </span>
@@ -56,14 +56,14 @@ function StatusBadge({ status }) {
   }
   if (status === "Ditolak") {
     return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-red-500/20 text-red-950 border border-red-500/35">
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold neu-inset text-red-800">
         <XCircle className="w-3.5 h-3.5 text-red-700" />
         <span>{status}</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-950 border border-amber-500/35">
+    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold neu-inset text-amber-800">
       <Clock className="w-3.5 h-3.5 text-amber-700" />
       <span>{status}</span>
     </span>
@@ -114,7 +114,9 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
     setNotice("");
 
     if (!form.position.trim() || !form.jobdesc.trim()) {
-      setError("Bagian/posisi yang dibutuhkan dan deskripsi pekerjaan wajib diisi.");
+      setError(
+        "Bagian/posisi yang dibutuhkan dan deskripsi pekerjaan wajib diisi."
+      );
       return;
     }
 
@@ -140,7 +142,9 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
     const updated = [newItem, ...requests];
     persistRequests(updated);
     setForm(INITIAL_FORM);
-    setNotice(`Pengajuan posisi "${newItem.position}" berhasil dikirim ke HR.`);
+    setNotice(
+      `Pengajuan posisi "${newItem.position}" berhasil dikirim ke HR.`
+    );
   }
 
   function handleDelete(id) {
@@ -156,62 +160,61 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
       }}
       className="space-y-5"
     >
-      {/* Top Pill Bar */}
-      <div className="rounded-full bg-white/35 backdrop-blur-2xl border border-white/45 px-5 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      {/* Top Bar */}
+      <div className="rounded-full neu-soft px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="px-2.5 py-0.5 rounded-full bg-neutral-900 text-white text-[11px] font-semibold tracking-wide">
+          <span className="px-3 py-1 rounded-full bg-neutral-900 text-white text-[11px] font-semibold tracking-wide">
             DIVISI {divisionName.toUpperCase()}
           </span>
-          <span className="text-xs font-medium text-neutral-800">
+          <span className="text-xs font-semibold text-neutral-700">
             Pengajuan Kebutuhan Karyawan ke HR
           </span>
         </div>
 
-        <span className="text-xs font-semibold text-neutral-800 tabular-nums">
+        <span className="text-xs font-semibold text-neutral-700 tabular-nums">
           {requests.length} Pengajuan Tercatat
         </span>
       </div>
 
-      {/* Main Frosted Glass Container */}
-      <div className="rounded-[28px] bg-white/38 backdrop-blur-2xl border border-white/50 p-6 md:p-7 space-y-6 shadow-lg">
-        {/* Header Editorial */}
-        <div className="border-b border-white/40 pb-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-700/80">
+      {/* Main Container */}
+      <div className="rounded-[32px] neu-raised p-6 md:p-7 space-y-6">
+        <div className="border-b border-neutral-400/25 pb-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-600">
             Manpower Requisition
           </p>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-neutral-950 mt-0.5">
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-neutral-900 mt-0.5">
             Pengajuan Karyawan Baru
           </h1>
-          <p className="text-sm text-neutral-800 mt-1">
-            Lengkapi detail kebutuhan bagian, kualifikasi, dan deskripsi pekerjaan untuk dikirim ke tim HR.
+          <p className="text-sm text-neutral-600 mt-1">
+            Lengkapi detail kebutuhan bagian, kualifikasi, dan deskripsi
+            pekerjaan untuk dikirim ke tim HR.
           </p>
         </div>
 
-        {/* Notifikasi Sukses / Error */}
         {notice && (
-          <div className="p-3.5 rounded-2xl bg-emerald-500/20 border border-emerald-500/35 text-emerald-950 text-xs font-semibold">
+          <div className="p-3.5 rounded-2xl neu-inset text-emerald-800 text-xs font-semibold">
             {notice}
           </div>
         )}
         {error && (
-          <div className="p-3.5 rounded-2xl bg-red-500/20 border border-red-500/35 text-red-950 text-xs font-semibold">
+          <div className="p-3.5 rounded-2xl neu-inset text-red-800 text-xs font-semibold">
             {error}
           </div>
         )}
 
-        {/* Form Pengajuan Kebutuhan Karyawan */}
+        {/* Form */}
         <form
           onSubmit={handleSubmit}
-          className="rounded-3xl bg-white/45 backdrop-blur-xl border border-white/55 p-5 md:p-6 space-y-4"
+          className="rounded-3xl neu-soft p-5 md:p-6 space-y-4"
         >
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-neutral-800">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-neutral-700">
             <UserPlus className="w-4 h-4" />
             <span>Form Permintaan Tambah Karyawan</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2 space-y-1.5">
-              <label className="block text-xs font-semibold text-neutral-900">
+              <label className="block text-xs font-semibold text-neutral-800">
                 Bagian / Posisi yang Dibutuhkan *
               </label>
               <input
@@ -220,12 +223,12 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
                 value={form.position}
                 onChange={handleChange}
                 placeholder="Contoh: Backend Developer, Admin Gudang, Staff Operasional"
-                className="w-full px-4 py-2.5 rounded-2xl bg-white/70 border border-white/75 text-sm text-neutral-950 placeholder:text-neutral-500 focus:outline-none focus:bg-white/90"
+                className="w-full px-4 py-2.5 rounded-2xl neu-inset text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-neutral-900">
+              <label className="block text-xs font-semibold text-neutral-800">
                 Jumlah Orang
               </label>
               <input
@@ -234,21 +237,21 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
                 name="headcount"
                 value={form.headcount}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 rounded-2xl bg-white/70 border border-white/75 text-sm text-neutral-950 tabular-nums focus:outline-none focus:bg-white/90"
+                className="w-full px-4 py-2.5 rounded-2xl neu-inset text-sm text-neutral-900 tabular-nums focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-neutral-900">
+              <label className="block text-xs font-semibold text-neutral-800">
                 Jenis Kelamin
               </label>
               <select
                 name="gender"
                 value={form.gender}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 rounded-2xl bg-white/70 border border-white/75 text-sm text-neutral-950 focus:outline-none focus:bg-white/90 cursor-pointer"
+                className="w-full px-4 py-2.5 rounded-2xl neu-inset text-sm text-neutral-900 focus:outline-none cursor-pointer"
               >
                 <option value="Bebas">Bebas (Laki-laki / Perempuan)</option>
                 <option value="Laki-laki">Laki-laki</option>
@@ -257,7 +260,7 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-neutral-900">
+              <label className="block text-xs font-semibold text-neutral-800">
                 Jurusan / Pendidikan
               </label>
               <input
@@ -266,19 +269,19 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
                 value={form.major}
                 onChange={handleChange}
                 placeholder="Contoh: S1 Informatika, D3 Akuntansi, Bebas"
-                className="w-full px-4 py-2.5 rounded-2xl bg-white/70 border border-white/75 text-sm text-neutral-950 placeholder:text-neutral-500 focus:outline-none focus:bg-white/90"
+                className="w-full px-4 py-2.5 rounded-2xl neu-inset text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-neutral-900">
+              <label className="block text-xs font-semibold text-neutral-800">
                 Tingkat Urgensi
               </label>
               <select
                 name="urgency"
                 value={form.urgency}
                 onChange={handleChange}
-                className="w-full px-4 py-2.5 rounded-2xl bg-white/70 border border-white/75 text-sm text-neutral-950 focus:outline-none focus:bg-white/90 cursor-pointer"
+                className="w-full px-4 py-2.5 rounded-2xl neu-inset text-sm text-neutral-900 focus:outline-none cursor-pointer"
               >
                 <option value="Normal">Normal</option>
                 <option value="Mendesak">Mendesak</option>
@@ -288,7 +291,7 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-neutral-900">
+              <label className="block text-xs font-semibold text-neutral-800">
                 Keterampilan yang Dibutuhkan
               </label>
               <input
@@ -297,12 +300,12 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
                 value={form.skills}
                 onChange={handleChange}
                 placeholder="Contoh: Node.js, MongoDB, komunikasi tim, ketelitian"
-                className="w-full px-4 py-2.5 rounded-2xl bg-white/70 border border-white/75 text-sm text-neutral-950 placeholder:text-neutral-500 focus:outline-none focus:bg-white/90"
+                className="w-full px-4 py-2.5 rounded-2xl neu-inset text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-neutral-900">
+              <label className="block text-xs font-semibold text-neutral-800">
                 Alasan Kebutuhan
               </label>
               <input
@@ -311,13 +314,13 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
                 value={form.reason}
                 onChange={handleChange}
                 placeholder="Contoh: Ekspansi proyek, beban kerja meningkat, pengganti resign"
-                className="w-full px-4 py-2.5 rounded-2xl bg-white/70 border border-white/75 text-sm text-neutral-950 placeholder:text-neutral-500 focus:outline-none focus:bg-white/90"
+                className="w-full px-4 py-2.5 rounded-2xl neu-inset text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-neutral-900">
+            <label className="block text-xs font-semibold text-neutral-800">
               Deskripsi Pekerjaan Lengkap (Jobdesc) *
             </label>
             <textarea
@@ -326,14 +329,14 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
               value={form.jobdesc}
               onChange={handleChange}
               placeholder="Tuliskan tanggung jawab utama, tugas harian, target kerja, dan kriteria tambahan untuk HR..."
-              className="w-full px-4 py-3 rounded-2xl bg-white/70 border border-white/75 text-sm text-neutral-950 placeholder:text-neutral-500 focus:outline-none focus:bg-white/90"
+              className="w-full px-4 py-3 rounded-2xl neu-inset text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none"
             />
           </div>
 
           <div className="flex justify-end pt-1">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold active:scale-[0.97] transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold shadow-md active:scale-[0.98] transition cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Kirim Pengajuan ke HR</span>
@@ -341,22 +344,23 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
           </div>
         </form>
 
-        {/* Daftar Pengajuan yang Sudah Dikirim */}
+        {/* Riwayat */}
         <div className="space-y-3">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-800">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-700">
             Riwayat Pengajuan Divisi {divisionName}
           </h2>
 
           {requests.length === 0 ? (
-            <div className="rounded-3xl bg-white/45 border border-white/55 p-6 text-center text-sm text-neutral-700">
-              Belum ada pengajuan kebutuhan karyawan untuk divisi {divisionName}.
+            <div className="rounded-3xl neu-inset p-6 text-center text-sm text-neutral-600">
+              Belum ada pengajuan kebutuhan karyawan untuk divisi{" "}
+              {divisionName}.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3.5">
+            <div className="grid grid-cols-1 gap-4">
               {requests.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-3xl bg-white/48 backdrop-blur-xl border border-white/60 p-5 space-y-3"
+                  className="rounded-3xl neu-soft p-5 space-y-3"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -368,13 +372,13 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                             item.urgency === "Mendesak"
                               ? "bg-neutral-900 text-white"
-                              : "bg-white/70 text-neutral-800"
+                              : "neu-inset text-neutral-800"
                           }`}
                         >
                           {item.urgency}
                         </span>
                       </div>
-                      <h3 className="text-lg font-bold text-neutral-950 mt-1">
+                      <h3 className="text-lg font-bold text-neutral-900 mt-1">
                         {item.position} ({item.headcount} orang)
                       </h3>
                     </div>
@@ -385,14 +389,14 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
                         type="button"
                         onClick={() => handleDelete(item.id)}
                         title="Hapus pengajuan"
-                        className="p-2 rounded-full bg-white/60 hover:bg-red-500/20 text-neutral-800 hover:text-red-900 border border-white/60 transition cursor-pointer"
+                        className="p-2 rounded-full neu-btn text-neutral-700 hover:text-red-800 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-neutral-800 bg-white/40 rounded-2xl p-3 border border-white/50">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-neutral-800 neu-inset rounded-2xl p-3">
                     <div className="flex items-center gap-2">
                       <Users className="w-3.5 h-3.5 text-neutral-600 shrink-0" />
                       <span>
@@ -418,10 +422,10 @@ export default function PengajuanKaryawan({ divisionName = "Engineering" }) {
                       <Briefcase className="w-3.5 h-3.5" />
                       <span>Deskripsi Pekerjaan:</span>
                     </p>
-                    <p className="text-neutral-800 leading-relaxed whitespace-pre-line">
+                    <p className="text-neutral-700 leading-relaxed whitespace-pre-line">
                       {item.jobdesc}
                     </p>
-                    <p className="text-[11px] text-neutral-700 pt-0.5">
+                    <p className="text-[11px] text-neutral-600 pt-0.5">
                       <strong>Alasan:</strong> {item.reason}
                     </p>
                   </div>

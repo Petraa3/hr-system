@@ -2,7 +2,17 @@ const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
 const { connectDB } = require("./config/db");
+
 const Employee = require("./models/Employee");
+const LeaveRequest = require("./models/LeaveRequest");
+const JobRequest = require("./models/JobRequest");
+
+const authRoutes = require("./routes/auth");
+const employeesRoutes = require("./routes/employees");
+const leavesRoutes = require("./routes/leaves");
+const recruitmentRoutes = require("./routes/recruitment");
+const attendanceRoutes = require("./routes/attendance");
+const reportsRoutes = require("./routes/reports");
 
 dotenv.config();
 
@@ -14,87 +24,92 @@ app.get("/", (req, res) => {
   res.json({ status: "ok", database: "hr_system" });
 });
 
+// Routes utama (tanpa duplikasi)
+app.use("/api/auth", authRoutes);
+app.use("/api/employees", employeesRoutes);
+app.use("/api/leaves", leavesRoutes);
+app.use("/api/recruitment", recruitmentRoutes);
+app.use("/api/attendance", attendanceRoutes);
+app.use("/api/reports", reportsRoutes);
+
+// Ringkasan dashboard HR
+app.get("/api/dashboard/summary", async (req, res) => {
+  try {
+    const divisions = [
+      "Kitchen",
+      "Service/Floor",
+      "Facilities & Ambience",
+      "Inventory/Admin",
+    ];
+
+    const [
+      totalEmployees,
+      activeEmployees,
+      salaryAgg,
+      divisionAgg,
+      pendingLeave,
+      openRecruitment,
+    ] = await Promise.all([
+      Employee.countDocuments(),
+      Employee.countDocuments({ status: "Active" }),
+      Employee.aggregate([
+        { $match: { status: "Active" } },
+        { $group: { _id: null, totalSalary: { $sum: "$salary" } } },
+      ]),
+      Employee.aggregate([
+        {
+          $group: {
+            _id: "$division",
+            count: { $sum: 1 },
+            activeCount: {
+              $sum: { $cond: [{ $eq: ["$status", "Active"] }, 1, 0] },
+            },
+            salarySum: {
+              $sum: { $cond: [{ $eq: ["$status", "Active"] }, "$salary", 0] },
+            },
+          },
+        },
+      ]),
+      LeaveRequest.countDocuments({ status: "Pending" }),
+      JobRequest.countDocuments({ status: { $in: ["Open", "Approved", "Interview"] } }),
+    ]);
+
+    const divisionMap = new Map(divisionAgg.map((d) => [d._id, d]));
+    const byDivision = divisions.map((name) => {
+      const row = divisionMap.get(name);
+      return {
+        division: name,
+        count: row?.count || 0,
+        activeCount: row?.activeCount || 0,
+        salarySum: row?.salarySum || 0,
+      };
+    });
+
+    res.json({
+      totalEmployees,
+      activeEmployees,
+      inactiveEmployees: Math.max(0, totalEmployees - activeEmployees),
+      monthlySalaryTotal: salaryAgg[0]?.totalSalary || 0,
+      byDivision,
+      counts: {
+        pendingLeave,
+        openRecruitment,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message || "Gagal memuat ringkasan." });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 
-connectDB().then(() => {
-  app.listen(PORT, () => {
-    console.log(`Server berjalan di http://localhost:${PORT}`);
-  });
-});
-
-
-// ----- jumlah karyawan -----
-app.get("/api/employees/summary", async (req, res) => {
-  const totalEmployees = await Employee.countDocuments();
-  const activeEmployees = await Employee.countDocuments({ status: "Active" });
-
-  res.json({
-    totalEmployees,
-    activeEmployees,
-  });
-});
-
-// ----- ambil semua data karyawan -----
-app.get("/api/employees", async (req, res) => {
-  try {
-    const employees = await Employee.find().sort({ createdAt: -1 });
-    res.json(employees);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
-
-// ----- tambah data karyawan -----
-app.post("/api/employees", async (req, res) => {
-  try {
-    const { name, division, position, salary, status } = req.body;
-    const newEmployee = await Employee.create({
-      name,
-      division,
-      position,
-      salary: Number(salary) || 0,
-      status: status || "Active",
+connectDB()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Server berjalan di http://localhost:${PORT}`);
     });
-    res.status(201).json(newEmployee);
-  } catch (err) {
-    res.status(400).json({ message: err.message });
-  }
-});
-
-// ----- edit data karyawan -----
-app.patch("/api/employees/:id", async (req, res) => {
-  try {
-    const { name, division, position, salary, status } = req.body;
-    const updated = await Employee.findByIdAndUpdate(
-      req.params.id,
-      {
-        name,
-        division,
-        position,
-        salary: Number(salary) || 0,
-        status,
-      },
-      { new: true, runValidators: true }
-    );
-
-    if (!updated) {
-      return res.status(404).json({ message: "Karyawan tidak ditemukan" });
-    }
-    res.json(updated);
-  } catch (err) {
-    res.status(400).json({ message: err.message });
-  }
-});
-
-// ----- hapus data karyawan -----
-app.delete("/api/employees/:id", async (req, res) => {
-  try {
-    const deleted = await Employee.findByIdAndDelete(req.params.id);
-    if (!deleted) {
-      return res.status(404).json({ message: "Karyawan tidak ditemukan" });
-    }
-    res.json({ message: "Karyawan berhasil dihapus", id: deleted._id });
-  } catch (err) {
-    res.status(400).json({ message: err.message });
-  }
-});
+  })
+  .catch((err) => {
+    console.error("Gagal terhubung ke database:", err.message);
+    process.exit(1);
+  });

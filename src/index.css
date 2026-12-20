@@ -35,7 +35,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --text: #9ca3af;
-    --text-h: #f3f4f6;
+    --text-h: #525252
     --bg: #16171d;
     --border: #2e303a;
     --code-bg: #1f2028;
@@ -110,4 +110,46 @@ code {
   line-height: 135%;
   padding: 4px 8px;
   background: var(--code-bg);
+}
+
+
+/* ala neumorphism design */
+@layer utilities {
+  .neu-bg {
+    background-color: #e7e1da;
+  }
+
+  .neu-surface {
+    background-color: #e7e1da;
+    box-shadow:
+      10px 10px 22px rgba(166, 154, 142, 0.55),
+      -10px -10px 22px rgba(255, 255, 255, 0.78);
+  }
+
+  .neu-card {
+    background-color: #e7e1da;
+    box-shadow:
+      7px 7px 15px rgba(166, 154, 142, 0.5),
+      -7px -7px 15px rgba(255, 255, 255, 0.75);
+  }
+
+  .neu-inset {
+    background-color: #e7e1da;
+    box-shadow:
+      inset 5px 5px 11px rgba(166, 154, 142, 0.5),
+      inset -5px -5px 11px rgba(255, 255, 255, 0.75);
+  }
+
+  .neu-btn {
+    background-color: #e7e1da;
+    box-shadow:
+      5px 5px 12px rgba(166, 154, 142, 0.52),
+      -5px -5px 12px rgba(255, 255, 255, 0.78);
+  }
+
+  .neu-btn:active {
+    box-shadow:
+      inset 4px 4px 9px rgba(166, 154, 142, 0.55),
+      inset -4px -4px 9px rgba(255, 255, 255, 0.75);
+  }
 }

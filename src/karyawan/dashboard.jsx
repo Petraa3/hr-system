@@ -1,237 +1,516 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  User,
-  Briefcase,
-  Building2,
-  Wallet,
+  MapPin,
+  Camera,
+  Calendar,
+  Clock,
   CheckCircle2,
-  XCircle,
-  Download,
+  Send,
   RefreshCw,
 } from "lucide-react";
-import { getDataEmployees } from "../services/api";
+import {
+  getAttendance,
+  createAttendance,
+  getLeaves,
+  createLeave,
+} from "../services/api";
 
-export default function KaryawanDashboard({ currentEmployeeId }) {
-  const [employee, setEmployee] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [selectedPeriod, setSelectedPeriod] = useState("Desember 2026");
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
 
-  async function loadMyData() {
+function nowTime() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(
+    d.getMinutes()
+  ).padStart(2, "0")}`;
+}
+
+function calcDays(start, end) {
+  if (!start || !end) return 1;
+  const s = new Date(start);
+  const e = new Date(end);
+  const diff = Math.round((e - s) / (1000 * 60 * 60 * 24)) + 1;
+  return diff > 0 ? diff : 1;
+}
+
+export default function KaryawanDashboard({ user, currentEmployeeId }) {
+  const employeeName = user?.displayName || "Karyawan";
+  const employeeEmail = user?.email || user?.username || "";
+  const division =
+    ["Kitchen", "Service/Floor", "Facilities & Ambience", "Inventory/Admin"].includes(
+      user?.division
+    )
+      ? user.division
+      : "Service/Floor";
+
+  const [shift, setShift] = useState("Pagi");
+  const [statusMsg, setStatusMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [submittingAbsen, setSubmittingAbsen] = useState(false);
+
+  // Kamera (Face)
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const [cameraOn, setCameraOn] = useState(false);
+
+  // Form Cuti & Izin
+  const [leaveForm, setLeaveForm] = useState({
+    type: "Cuti",
+    startDate: todayIso(),
+    endDate: todayIso(),
+    reason: "",
+  });
+  const [submittingLeave, setSubmittingLeave] = useState(false);
+
+  // Riwayat milik karyawan
+  const [myAttendance, setMyAttendance] = useState([]);
+  const [myLeaves, setMyLeaves] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
+  async function loadHistory() {
     try {
-      setError("");
-      setLoading(true);
-      const list = await getDataEmployees();
-      const rows = Array.isArray(list) ? list : [];
+      setLoadingHistory(true);
+      const [attData, leaveData] = await Promise.all([
+        getAttendance(),
+        getLeaves(),
+      ]);
 
-      // Jika currentEmployeeId dikirim, cari sesuai _id; jika belum, ambil data pertama sebagai preview
-      const found = currentEmployeeId
-        ? rows.find((item) => item._id === currentEmployeeId)
-        : rows[0];
+      const lowerName = employeeName.toLowerCase();
+      const lowerEmail = employeeEmail.toLowerCase();
 
-      if (!found) {
-        throw new Error("Data profil karyawan tidak ditemukan");
-      }
-      setEmployee(found);
-    } catch (err) {
-      setError(err.message || "Gagal memuat data karyawan");
+      setMyAttendance(
+        (Array.isArray(attData) ? attData : []).filter(
+          (a) =>
+            (lowerEmail && a.employeeEmail?.toLowerCase() === lowerEmail) ||
+            a.employeeName?.toLowerCase() === lowerName
+        )
+      );
+
+      setMyLeaves(
+        (Array.isArray(leaveData) ? leaveData : []).filter(
+          (l) =>
+            (lowerEmail && l.employeeEmail?.toLowerCase() === lowerEmail) ||
+            l.employeeName?.toLowerCase() === lowerName
+        )
+      );
+    } catch {
+      // biarkan silent agar UI tetap ringan
     } finally {
-      setLoading(false);
+      setLoadingHistory(false);
     }
   }
 
   useEffect(() => {
-    loadMyData();
-  }, [currentEmployeeId]);
+    loadHistory();
+    return () => stopCamera();
+  }, [employeeEmail, employeeName]);
 
-  const gajiPokok = Number(employee?.salary || 0);
-  const tunjangan = Math.round(gajiPokok * 0.1);
-  const potongan = Math.round(gajiPokok * 0.02);
-  const gajiBersih = gajiPokok + tunjangan - potongan;
-  const isActive = employee?.status === "Active";
+  function stopCamera() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCameraOn(false);
+  }
 
-  function handlePrintSlip() {
-    window.print();
+  async function startCamera() {
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user" },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      setCameraOn(true);
+    } catch (err) {
+      setErrorMsg(
+        "Kamera tidak dapat diakses. Pastikan izin kamera aktif di browser."
+      );
+    }
+  }
+
+  async function handleAbsenLokasi() {
+    setErrorMsg("");
+    setStatusMsg("");
+
+    if (!navigator.geolocation) {
+      setErrorMsg("Browser ini tidak mendukung GPS/Lokasi.");
+      return;
+    }
+
+    setSubmittingAbsen(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          await createAttendance({
+            employeeId: currentEmployeeId || user?.employeeId || null,
+            employeeName,
+            employeeEmail,
+            division,
+            date: todayIso(),
+            shift,
+            status: "Hadir",
+            method: "location",
+            location: {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: Math.round(pos.coords.accuracy || 0),
+              label: "GPS Browser",
+            },
+            checkIn: nowTime(),
+            notes: "Absen via Lokasi GPS",
+          });
+          setStatusMsg("Absensi Lokasi berhasil terkirim ke HR.");
+          await loadHistory();
+        } catch (err) {
+          setErrorMsg(err.message || "Gagal mengirim absensi lokasi.");
+        } finally {
+          setSubmittingAbsen(false);
+        }
+      },
+      () => {
+        setSubmittingAbsen(false);
+        setErrorMsg("Izin lokasi ditolak atau GPS tidak aktif.");
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  async function handleAbsenFace() {
+    if (!videoRef.current || !cameraOn) {
+      await startCamera();
+      return;
+    }
+
+    setErrorMsg("");
+    setStatusMsg("");
+    setSubmittingAbsen(true);
+
+    try {
+      const video = videoRef.current;
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = 240;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const snapshot = canvas.toDataURL("image/jpeg", 0.6);
+
+      await createAttendance({
+        employeeId: currentEmployeeId || user?.employeeId || null,
+        employeeName,
+        employeeEmail,
+        division,
+        date: todayIso(),
+        shift,
+        status: "Hadir",
+        method: "face",
+        faceSnapshot: snapshot,
+        checkIn: nowTime(),
+        notes: "Absen via Kamera (Face)",
+      });
+
+      stopCamera();
+      setStatusMsg("Absensi Face berhasil terkirim ke HR.");
+      await loadHistory();
+    } catch (err) {
+      setErrorMsg(err.message || "Gagal mengirim absensi face.");
+    } finally {
+      setSubmittingAbsen(false);
+    }
+  }
+
+  async function handleSubmitLeave(e) {
+    e.preventDefault();
+    setErrorMsg("");
+    setStatusMsg("");
+    setSubmittingLeave(true);
+
+    try {
+      const durationDays = calcDays(leaveForm.startDate, leaveForm.endDate);
+      await createLeave({
+        employeeId: currentEmployeeId || user?.employeeId || null,
+        employeeName,
+        employeeEmail: employeeEmail || `${user?.username || "karyawan"}@local`,
+        division,
+        type: leaveForm.type,
+        startDate: leaveForm.startDate,
+        endDate: leaveForm.endDate,
+        durationDays,
+        reason: leaveForm.reason,
+      });
+
+      setStatusMsg(
+        `Pengajuan ${leaveForm.type} (${durationDays} hari) berhasil dikirim ke HR.`
+      );
+      setLeaveForm({
+        type: "Cuti",
+        startDate: todayIso(),
+        endDate: todayIso(),
+        reason: "",
+      });
+      await loadHistory();
+    } catch (err) {
+      setErrorMsg(err.message || "Gagal mengajukan cuti/izin.");
+    } finally {
+      setSubmittingLeave(false);
+    }
   }
 
   return (
-    <div
-      style={{
-        fontFamily:
-          '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif',
-      }}
-      className="max-w-5xl mx-auto space-y-5"
-    >
-      {/* Top Glass Pill Header */}
-      <div className="rounded-full bg-white/35 backdrop-blur-2xl border border-white/45 px-5 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="px-2.5 py-0.5 rounded-full bg-neutral-900 text-white text-[11px] font-semibold">
-            CHANDARI HEAVEN
-          </span>
-          <span className="text-xs font-semibold text-neutral-800">
-            Portal Karyawan
-          </span>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="rounded-[32px] neu-raised p-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-600">
+            Chandari Heaven • {division}
+          </p>
+          <h1 className="text-3xl font-bold text-neutral-900 mt-1">
+            Dashboard Karyawan
+          </h1>
+          <p className="text-xs text-neutral-600 mt-1">
+            {employeeName} {employeeEmail ? `• ${employeeEmail}` : ""}
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <select
-            value={selectedPeriod}
-            onChange={(e) => setSelectedPeriod(e.target.value)}
-            className="px-3 py-1.5 rounded-full bg-white/55 text-neutral-900 text-xs font-semibold border border-white/55 focus:outline-none cursor-pointer"
-          >
-            <option value="Desember 2026">Desember 2026</option>
-            <option value="November 2026">November 2026</option>
-            <option value="Oktober 2026">Oktober 2026</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={loadMyData}
-            title="Muat ulang"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/55 hover:bg-white/80 text-neutral-900 text-xs font-semibold border border-white/55 active:scale-[0.97] transition cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={loadHistory}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full neu-btn text-xs font-semibold text-neutral-900 cursor-pointer"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${loadingHistory ? "animate-spin" : ""}`}
+          />
+          <span>Segarkan Riwayat</span>
+        </button>
       </div>
 
-      {/* Pesan Error */}
-      {error && (
-        <div className="p-4 rounded-3xl border border-white/50 bg-red-500/20 backdrop-blur-xl text-sm text-red-950 font-medium">
-          {error}
+      {statusMsg && (
+        <div className="rounded-2xl neu-inset px-4 py-3 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{statusMsg}</span>
         </div>
       )}
 
-      {/* Main Frosted Glass Dashboard */}
-      <div className="rounded-[28px] bg-white/38 backdrop-blur-2xl border border-white/50 p-6 md:p-7 shadow-lg space-y-6">
-        {/* Salam & Identitas Singkat */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-white/40 pb-5">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-700/80">
-              Employee Self-Service
-            </p>
-            <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-neutral-950 mt-0.5">
-              {loading ? "Memuat..." : `Halo, ${employee?.name || "Karyawan"}`}
-            </h1>
-          </div>
+      {errorMsg && (
+        <div className="rounded-2xl neu-inset px-4 py-3 text-xs font-semibold text-red-800">
+          {errorMsg}
+        </div>
+      )}
 
-          {!loading && employee && (
-            <span
-              className={`inline-flex items-center gap-1.5 self-start sm:self-auto px-3.5 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md border ${
-                isActive
-                  ? "bg-emerald-500/20 text-emerald-950 border-emerald-500/35"
-                  : "bg-red-500/20 text-red-950 border-red-500/35"
-              }`}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        {/* Blok 1: Absensi Lokasi / Face */}
+        <div className="rounded-[32px] neu-raised p-6 space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-neutral-600">
+                Kehadiran Hari Ini
+              </p>
+              <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2 mt-0.5">
+                <Clock className="w-4 h-4" />
+                <span>Absensi Lokasi / Face</span>
+              </h2>
+            </div>
+
+            <select
+              value={shift}
+              onChange={(e) => setShift(e.target.value)}
+              className="px-4 py-2 rounded-full neu-inset text-xs font-semibold text-neutral-900 focus:outline-none"
             >
-              {isActive ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-              ) : (
-                <XCircle className="w-3.5 h-3.5 text-red-700" />
-              )}
-              <span>{employee.status}</span>
-            </span>
-          )}
-        </div>
-
-        {/* Bagian 1: Data Diri Karyawan (3 Kartu Glass) */}
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="rounded-3xl bg-white/45 backdrop-blur-xl border border-white/55 p-5 flex flex-col justify-between min-h-[112px]">
-              <span className="flex items-center gap-2 text-xs font-semibold text-neutral-700">
-                <User className="w-4 h-4" />
-                Nama Lengkap
-              </span>
-              <p className="text-lg font-bold text-neutral-950 mt-3">
-                {loading ? "..." : employee?.name || "-"}
-              </p>
-            </div>
-
-            <div className="rounded-3xl bg-white/45 backdrop-blur-xl border border-white/55 p-5 flex flex-col justify-between min-h-[112px]">
-              <span className="flex items-center gap-2 text-xs font-semibold text-neutral-700">
-                <Building2 className="w-4 h-4" />
-                Divisi
-              </span>
-              <p className="text-lg font-bold text-neutral-950 mt-3">
-                {loading ? "..." : employee?.division || "-"}
-              </p>
-            </div>
-
-            <div className="rounded-3xl bg-white/45 backdrop-blur-xl border border-white/55 p-5 flex flex-col justify-between min-h-[112px]">
-              <span className="flex items-center gap-2 text-xs font-semibold text-neutral-700">
-                <Briefcase className="w-4 h-4" />
-                Jabatan
-              </span>
-              <p className="text-lg font-bold text-neutral-950 mt-3">
-                {loading ? "..." : employee?.position || "-"}
-              </p>
-            </div>
+              <option value="Pagi">Shift Pagi</option>
+              <option value="Closing">Shift Closing</option>
+              <option value="Split">Shift Split</option>
+            </select>
           </div>
-        </div>
 
-        {/* Bagian 2: Rincian Slip Gaji */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-800">
-              Slip Gaji  {selectedPeriod}
-            </h2>
+          {cameraOn && (
+            <div className="rounded-3xl neu-inset p-3 space-y-2">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-56 object-cover rounded-2xl bg-neutral-900"
+              />
+              <p className="text-[11px] text-center text-neutral-600">
+                Posisikan wajah di tengah frame, lalu tekan{" "}
+                <b>Kirim Absen Face</b>.
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={handlePrintSlip}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold active:scale-[0.97] transition cursor-pointer"
+              disabled={submittingAbsen}
+              onClick={handleAbsenLokasi}
+              className="py-3 px-4 rounded-full bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white text-xs font-semibold shadow-md flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Cetak Slip</span>
+              <MapPin className="w-4 h-4" />
+              <span>Absen via Lokasi (GPS)</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={submittingAbsen}
+              onClick={handleAbsenFace}
+              className="py-3 px-4 rounded-full neu-btn disabled:opacity-60 text-neutral-900 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Camera className="w-4 h-4" />
+              <span>
+                {cameraOn ? "Kirim Absen Face" : "Buka Kamera (Face)"}
+              </span>
             </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Kartu Gaji Bersih Gelap Glass */}
-            <div className="rounded-3xl bg-neutral-900/75 text-white backdrop-blur-xl border border-white/20 p-5 flex flex-col justify-between min-h-[140px]">
-              <div className="flex items-center justify-between text-xs text-white/80">
-                <span className="flex items-center gap-2 font-medium">
-                  Gaji Bersih (Take Home Pay)
-                </span>
-                <span>{selectedPeriod}</span>
-              </div>
-              <p className="text-3xl font-bold tracking-tight tabular-nums mt-4">
-                {loading
-                  ? "..."
-                  : `Rp ${gajiBersih.toLocaleString("id-ID")}`}
-              </p>
-            </div>
+          {cameraOn && (
+            <button
+              type="button"
+              onClick={stopCamera}
+              className="w-full py-2 rounded-full text-xs font-semibold text-neutral-600 hover:text-neutral-900 cursor-pointer"
+            >
+              Tutup Kamera
+            </button>
+          )}
+        </div>
 
-            {/* Rincian Komponen Gaji */}
-            <div className="lg:col-span-2 rounded-3xl bg-white/45 backdrop-blur-xl border border-white/55 p-5 flex flex-col justify-center divide-y divide-white/50 text-sm">
-              <div className="py-2.5 flex items-center justify-between">
-                <span className="text-neutral-700 font-medium">Gaji Pokok</span>
-                <span className="font-semibold text-neutral-950 tabular-nums">
-                  {loading
-                    ? "..."
-                    : `Rp ${gajiPokok.toLocaleString("id-ID")}`}
-                </span>
+        {/* Blok 2: Pengajuan Cuti & Izin */}
+        <form
+          onSubmit={handleSubmitLeave}
+          className="rounded-[32px] neu-raised p-6 space-y-4"
+        >
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-neutral-600">
+              Formulir Mandiri
+            </p>
+            <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2 mt-0.5">
+              <Calendar className="w-4 h-4" />
+              <span>Ajukan Cuti / Izin</span>
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select
+              value={leaveForm.type}
+              onChange={(e) =>
+                setLeaveForm({ ...leaveForm, type: e.target.value })
+              }
+              className="px-4 py-2.5 rounded-2xl neu-inset text-xs font-semibold text-neutral-900 focus:outline-none"
+            >
+              <option value="Cuti">Cuti</option>
+              <option value="Izin">Izin</option>
+              <option value="Sakit">Sakit</option>
+            </select>
+
+            <input
+              type="date"
+              required
+              value={leaveForm.startDate}
+              onChange={(e) =>
+                setLeaveForm({ ...leaveForm, startDate: e.target.value })
+              }
+              className="px-3 py-2.5 rounded-2xl neu-inset text-xs text-neutral-900 focus:outline-none"
+            />
+
+            <input
+              type="date"
+              required
+              value={leaveForm.endDate}
+              onChange={(e) =>
+                setLeaveForm({ ...leaveForm, endDate: e.target.value })
+              }
+              className="px-3 py-2.5 rounded-2xl neu-inset text-xs text-neutral-900 focus:outline-none"
+            />
+          </div>
+
+          <textarea
+            rows={3}
+            required
+            placeholder="Tulis alasan pengajuan cuti/izin..."
+            value={leaveForm.reason}
+            onChange={(e) =>
+              setLeaveForm({ ...leaveForm, reason: e.target.value })
+            }
+            className="w-full px-4 py-3 rounded-2xl neu-inset text-xs text-neutral-900 placeholder:text-neutral-500 focus:outline-none resize-none"
+          />
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-neutral-700 tabular-nums">
+              Durasi: {calcDays(leaveForm.startDate, leaveForm.endDate)} hari
+            </span>
+            <button
+              type="submit"
+              disabled={submittingLeave}
+              className="px-5 py-2.5 rounded-full bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white text-xs font-semibold shadow-md inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>{submittingLeave ? "Mengirim..." : "Kirim ke HR"}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Blok 3: Riwayat Singkat */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="rounded-[32px] neu-raised p-6 space-y-3">
+          <h3 className="text-sm font-bold text-neutral-900">
+            Riwayat Absensi Terakhir
+          </h3>
+          <div className="space-y-2 max-h-60 overflow-y-auto">
+            {myAttendance.slice(0, 6).map((row) => (
+              <div
+                key={row._id}
+                className="rounded-2xl neu-soft px-4 py-2.5 flex items-center justify-between text-xs"
+              >
+                <div>
+                  <p className="font-semibold text-neutral-900">
+                    {row.date} • Shift {row.shift}
+                  </p>
+                  <p className="text-neutral-600">
+                    Metode: {row.method || "manual"} • Masuk:{" "}
+                    {row.checkIn || "-"}
+                  </p>
+                </div>
+                <span className="font-bold text-neutral-900">{row.status}</span>
               </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <span className="text-neutral-700 font-medium">
-                  Tunjangan Operasional (10%)
-                </span>
-                <span className="font-semibold text-emerald-800 tabular-nums">
-                  {loading
-                    ? "..."
-                    : `+ Rp ${tunjangan.toLocaleString("id-ID")}`}
-                </span>
+            ))}
+            {myAttendance.length === 0 && (
+              <p className="text-xs text-neutral-500">
+                Belum ada riwayat absensi.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-[32px] neu-raised p-6 space-y-3">
+          <h3 className="text-sm font-bold text-neutral-900">
+            Status Pengajuan Cuti / Izin
+          </h3>
+          <div className="space-y-2 max-h-60 overflow-y-auto">
+            {myLeaves.slice(0, 6).map((row) => (
+              <div
+                key={row._id}
+                className="rounded-2xl neu-soft px-4 py-2.5 flex items-center justify-between text-xs"
+              >
+                <div>
+                  <p className="font-semibold text-neutral-900">
+                    {row.type} • {row.startDate} s/d {row.endDate}
+                  </p>
+                  <p className="text-neutral-600 truncate max-w-xs">
+                    {row.reason || "-"}
+                  </p>
+                </div>
+                <span className="font-bold text-neutral-900">{row.status}</span>
               </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <span className="text-neutral-700 font-medium">
-                  Potongan Administrasi (2%)
-                </span>
-                <span className="font-semibold text-red-800 tabular-nums">
-                  {loading
-                    ? "..."
-                    : `- Rp ${potongan.toLocaleString("id-ID")}`}
-                </span>
-              </div>
-            </div>
+            ))}
+            {myLeaves.length === 0 && (
+              <p className="text-xs text-neutral-500">
+                Belum ada pengajuan cuti/izin.
+              </p>
+            )}
           </div>
         </div>
       </div>

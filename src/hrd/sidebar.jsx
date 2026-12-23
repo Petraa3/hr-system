@@ -6,6 +6,7 @@ import {
   Calendar,
   UserPlus,
   FileSpreadsheet,
+  LogOut,
 } from "lucide-react";
 
 const menuItems = [
@@ -22,6 +23,7 @@ export default function Sidebar({
   activeMenu = "dashboard",
   onSelectMenu,
   counts = {},
+  onLogout,
 }) {
   return (
     <aside
@@ -84,6 +86,17 @@ export default function Sidebar({
             );
           })}
         </ul>
+
+        <div className="pt-4 mt-4 border-t border-neutral-400/25 px-1">
+          <button
+            type="button"
+            onClick={onLogout}
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full neu-btn text-sm font-semibold text-red-800 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Keluar</span>
+          </button>
+        </div>
       </nav>
     </aside>
   );

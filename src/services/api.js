@@ -1,3 +1,5 @@
+import { apiFetch } from "./http";
+
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 async function parseJsonSafe(res) {
@@ -5,7 +7,7 @@ async function parseJsonSafe(res) {
 }
 
 export async function getDashboardSummary() {
-  const res = await fetch(`${API_URL}/api/dashboard/summary`);
+  const res = await apiFetch(`${API_URL}/api/dashboard/summary`);
   const data = await parseJsonSafe(res);
   if (!res.ok) {
     throw new Error(data.message || "Gagal memuat ringkasan dashboard");
@@ -15,7 +17,7 @@ export async function getDashboardSummary() {
 
 export async function getSummaryEmployees(params = {}) {
   const query = new URLSearchParams(params).toString();
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_URL}/api/employees/summary${query ? `?${query}` : ""}`
   );
   const data = await parseJsonSafe(res);
@@ -26,14 +28,14 @@ export async function getSummaryEmployees(params = {}) {
 export async function getDataEmployees(params = {}) {
   const query = new URLSearchParams(params).toString();
   const url = `${API_URL}/api/employees${query ? `?${query}` : ""}`;
-  const res = await fetch(url);
+  const res = await apiFetch(url);
   const data = await parseJsonSafe(res);
   if (!res.ok) throw new Error(data.message || "Gagal mengambil data karyawan");
   return data;
 }
 
 export async function createDataEmployee(payload) {
-  const res = await fetch(`${API_URL}/api/employees`, {
+  const res = await apiFetch(`${API_URL}/api/employees`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -44,7 +46,7 @@ export async function createDataEmployee(payload) {
 }
 
 export async function updateDataEmployee(id, payload) {
-  const res = await fetch(`${API_URL}/api/employees/${id}`, {
+  const res = await apiFetch(`${API_URL}/api/employees/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -55,7 +57,7 @@ export async function updateDataEmployee(id, payload) {
 }
 
 export async function deleteDataEmployee(id) {
-  const res = await fetch(`${API_URL}/api/employees/${id}`, {
+  const res = await apiFetch(`${API_URL}/api/employees/${id}`, {
     method: "DELETE",
   });
   const data = await parseJsonSafe(res);
@@ -66,14 +68,14 @@ export async function deleteDataEmployee(id) {
 // ----- Cuti & Izin -----
 export async function getLeaves(params = {}) {
   const q = new URLSearchParams(params).toString();
-  const res = await fetch(`${API_URL}/api/leaves${q ? `?${q}` : ""}`);
+  const res = await apiFetch(`${API_URL}/api/leaves${q ? `?${q}` : ""}`);
   const data = await parseJsonSafe(res);
   if (!res.ok) throw new Error(data.message || "Gagal memuat data cuti");
   return data;
 }
 
 export async function createLeave(payload) {
-  const res = await fetch(`${API_URL}/api/leaves`, {
+  const res = await apiFetch(`${API_URL}/api/leaves`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -84,7 +86,7 @@ export async function createLeave(payload) {
 }
 
 export async function updateLeaveStatus(id, payload) {
-  const res = await fetch(`${API_URL}/api/leaves/${id}/status`, {
+  const res = await apiFetch(`${API_URL}/api/leaves/${id}/status`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -95,7 +97,7 @@ export async function updateLeaveStatus(id, payload) {
 }
 
 export async function deleteLeave(id) {
-  const res = await fetch(`${API_URL}/api/leaves/${id}`, {
+  const res = await apiFetch(`${API_URL}/api/leaves/${id}`, {
     method: "DELETE",
   });
   const data = await parseJsonSafe(res);
@@ -106,14 +108,14 @@ export async function deleteLeave(id) {
 // ----- Rekrutmen -----
 export async function getRecruitment(params = {}) {
   const q = new URLSearchParams(params).toString();
-  const res = await fetch(`${API_URL}/api/recruitment${q ? `?${q}` : ""}`);
+  const res = await apiFetch(`${API_URL}/api/recruitment${q ? `?${q}` : ""}`);
   const data = await parseJsonSafe(res);
   if (!res.ok) throw new Error(data.message || "Gagal memuat rekrutmen");
   return data;
 }
 
 export async function createRecruitment(payload) {
-  const res = await fetch(`${API_URL}/api/recruitment`, {
+  const res = await apiFetch(`${API_URL}/api/recruitment`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -124,7 +126,7 @@ export async function createRecruitment(payload) {
 }
 
 export async function updateRecruitment(id, payload) {
-  const res = await fetch(`${API_URL}/api/recruitment/${id}`, {
+  const res = await apiFetch(`${API_URL}/api/recruitment/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -136,7 +138,7 @@ export async function updateRecruitment(id, payload) {
 }
 
 export async function approveRecruitment(id, payload = {}) {
-  const res = await fetch(`${API_URL}/api/recruitment/${id}/approve`, {
+  const res = await apiFetch(`${API_URL}/api/recruitment/${id}/approve`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -147,7 +149,7 @@ export async function approveRecruitment(id, payload = {}) {
 }
 
 export async function rejectRecruitment(id) {
-  const res = await fetch(`${API_URL}/api/recruitment/${id}`, {
+  const res = await apiFetch(`${API_URL}/api/recruitment/${id}`, {
     method: "DELETE",
   });
   const data = await parseJsonSafe(res);
@@ -156,7 +158,7 @@ export async function rejectRecruitment(id) {
 }
 
 export async function addRecruitmentCandidate(id, payload) {
-  const res = await fetch(`${API_URL}/api/recruitment/${id}/candidates`, {
+  const res = await apiFetch(`${API_URL}/api/recruitment/${id}/candidates`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -167,7 +169,7 @@ export async function addRecruitmentCandidate(id, payload) {
 }
 
 export async function updateRecruitmentCandidate(id, candidateId, payload) {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_URL}/api/recruitment/${id}/candidates/${candidateId}`,
     {
       method: "PATCH",
@@ -181,7 +183,7 @@ export async function updateRecruitmentCandidate(id, candidateId, payload) {
 }
 
 export async function onboardRecruitmentCandidate(id, payload) {
-  const res = await fetch(`${API_URL}/api/recruitment/${id}/onboard`, {
+  const res = await apiFetch(`${API_URL}/api/recruitment/${id}/onboard`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -194,14 +196,14 @@ export async function onboardRecruitmentCandidate(id, payload) {
 // ----- Absensi & Shift -----
 export async function getAttendance(params = {}) {
   const q = new URLSearchParams(params).toString();
-  const res = await fetch(`${API_URL}/api/attendance${q ? `?${q}` : ""}`);
+  const res = await apiFetch(`${API_URL}/api/attendance${q ? `?${q}` : ""}`);
   const data = await parseJsonSafe(res);
   if (!res.ok) throw new Error(data.message || "Gagal memuat absensi");
   return data;
 }
 
 export async function createAttendance(payload) {
-  const res = await fetch(`${API_URL}/api/attendance`, {
+  const res = await apiFetch(`${API_URL}/api/attendance`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -212,7 +214,7 @@ export async function createAttendance(payload) {
 }
 
 export async function updateAttendance(id, payload) {
-  const res = await fetch(`${API_URL}/api/attendance/${id}`, {
+  const res = await apiFetch(`${API_URL}/api/attendance/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -225,7 +227,7 @@ export async function updateAttendance(id, payload) {
 // ----- Rekap / Laporan -----
 export async function getEmployeeReportSummary(params = {}) {
   const q = new URLSearchParams(params).toString();
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_URL}/api/reports/employee-summary${q ? `?${q}` : ""}`
   );
   const data = await parseJsonSafe(res);
@@ -234,34 +236,13 @@ export async function getEmployeeReportSummary(params = {}) {
 }
 
 // ----- Akun & Profil Karyawan -----
-export async function loginEmployee(payload) {
-  const res = await fetch(`${API_URL}/api/employees/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const data = await parseJsonSafe(res);
-  if (!res.ok) throw new Error(data.message || "Gagal login karyawan.");
-  return data;
-}
-
 export async function updateEmployeeProfile(id, payload) {
-  const res = await fetch(`${API_URL}/api/employees/${id}/profile`, {
+  const res = await apiFetch(`${API_URL}/api/employees/${id}/profile`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   const data = await parseJsonSafe(res);
   if (!res.ok) throw new Error(data.message || "Gagal memperbarui profil.");
-  return data;
-}
-
-export async function resetEmployeePassword(id) {
-  const res = await fetch(`${API_URL}/api/employees/${id}/reset-password`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-  });
-  const data = await parseJsonSafe(res);
-  if (!res.ok) throw new Error(data.message || "Gagal mereset password.");
   return data;
 }

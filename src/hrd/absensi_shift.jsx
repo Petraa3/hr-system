@@ -1,3 +1,4 @@
+import Popup from "../components/Popup";
 import { useEffect, useRef, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { getAttendance, createAttendance } from "../services/api";
@@ -86,13 +87,13 @@ export default function AbsensiShiftPage() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-[32px] neu-raised p-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 text-left">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-600">
-            Chandari Heaven • Operasional Harian
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+            Chandari Heaven • HR • <span className="text-neutral-800">Absensi &amp; Shift</span>
           </p>
-          <h1 className="text-3xl font-bold text-neutral-900 mt-1">
-            Absensi
+          <h1 className="mt-1 text-2xl md:text-3xl font-bold text-neutral-900">
+            Dashboard HR
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -134,11 +135,7 @@ export default function AbsensiShiftPage() {
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-2xl neu-inset px-4 py-3 text-xs font-semibold text-red-800">
-          {error}
-        </div>
-      )}
+      <Popup message={error} type="error" onClose={() => setError("")} />
 
       <form
         onSubmit={handleSubmit}

@@ -213,7 +213,7 @@ export default function AppKepalaDivisi({
               <span>•</span>
               <span className="text-neutral-800">{activeNav.label}</span>
             </div>
-            <h1 className="text-2xl md:text-3xl font-bold text-neutral-900 tracking-tight">
+            <h1 className="page-title">
               Dashboard {theme.title}
             </h1>
           </div>

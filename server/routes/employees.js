@@ -1,4 +1,6 @@
 const express = require("express");
+const bcrypt = require("bcryptjs");
+const User = require("../models/User");
 const Employee = require("../models/Employee");
 const {
   hashPassword,
@@ -50,10 +52,10 @@ router.post("/login", async (req, res) => {
   }
 });
 
-// PATCH /api/employees/:id/profile -> Karyawan edit biodata & password sendiri
+// PATCH /api/employees/:id/profile -> Edit biodata, username & reset/ganti password
 router.patch("/:id/profile", async (req, res) => {
   try {
-    const emp = await Employee.findById(req.params.id).select("+passwordHash");
+    const emp = await Employee.findById(req.params.id);
     if (!emp) {
       return res.status(404).json({ message: "Karyawan tidak ditemukan." });
     }
@@ -72,15 +74,47 @@ router.patch("/:id/profile", async (req, res) => {
       }
     }
 
-    if (req.body.newPassword) {
-      const nextPass = String(req.body.newPassword);
-      if (nextPass.length < 6) {
-        return res
-          .status(400)
-          .json({ message: "Password baru minimal 6 karakter." });
+    // Username & password disimpan di koleksi "users" (yang dibaca saat login)
+    let user = await User.findOne({ employeeId: emp._id });
+    const username = String(req.body.username || user?.username || "")
+      .trim()
+      .toLowerCase();
+    const newPassword = String(req.body.newPassword || "");
+
+    if (newPassword && newPassword.length < 6) {
+      return res.status(400).json({ message: "Password baru minimal 6 karakter." });
+    }
+
+    if (req.body.username !== undefined || newPassword) {
+      if (!username) {
+        return res.status(400).json({ message: "Username wajib diisi." });
       }
-      emp.passwordHash = hashPassword(nextPass);
-      emp.mustChangePassword = false;
+      if (!user && !newPassword) {
+        return res.status(400).json({ message: "Isi password untuk akun baru." });
+      }
+      const taken = await User.exists({
+        username,
+        ...(user && { _id: { $ne: user._id } }),
+      });
+      if (taken) {
+        return res
+          .status(409)
+          .json({ message: `Username "${username}" sudah digunakan.` });
+      }
+
+      if (!user) {
+        user = new User({ employeeId: emp._id, role: "karyawan" });
+      }
+      user.username = username;
+      user.displayName = emp.name;
+      user.division = emp.division;
+      user.position = emp.position;
+      if (newPassword) {
+        user.passwordHash = await bcrypt.hash(newPassword, 10);
+        user.mustChangePassword = false;
+      }
+      await user.save();
+      emp.username = username;
     }
 
     await emp.save();
@@ -88,14 +122,13 @@ router.patch("/:id/profile", async (req, res) => {
     delete safeEmployee.passwordHash;
 
     res.json({
-      message: "Profil berhasil diperbarui.",
+      message: "Profil dan akses berhasil diperbarui.",
       employee: safeEmployee,
     });
   } catch (err) {
     res.status(400).json({ message: err.message || "Gagal memperbarui profil." });
   }
 });
-
 // POST /api/employees/:id/reset-password -> HR reset / buat akun login karyawan
 router.post("/:id/reset-password", async (req, res) => {
   try {
@@ -108,13 +141,17 @@ router.post("/:id/reset-password", async (req, res) => {
       emp.username = await generateUniqueUsername(Employee, emp.name);
     }
 
-    const temporaryPassword = generateTempPassword();
+    const temporaryPassword =
+      req.body?.newPassword && String(req.body.newPassword).length >= 6
+        ? String(req.body.newPassword)
+        : generateTempPassword();
+
     emp.passwordHash = hashPassword(temporaryPassword);
-    emp.mustChangePassword = true;
+    emp.mustChangePassword = !req.body?.newPassword;
     await emp.save();
 
     res.json({
-      message: `Password sementara baru untuk ${emp.name} berhasil dibuat.`,
+      message: `Password baru untuk ${emp.name} berhasil disimpan.`,
       credentials: {
         username: emp.username,
         temporaryPassword,

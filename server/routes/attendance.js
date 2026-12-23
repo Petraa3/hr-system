@@ -1,5 +1,6 @@
 const express = require("express");
 const Attendance = require("../models/Attendance");
+const Employee = require("../models/Employee");
 
 const router = express.Router();
 
@@ -56,6 +57,59 @@ router.get("/", async (req, res) => {
     res
       .status(500)
       .json({ message: err.message || "Gagal memuat data absensi." });
+  }
+});
+
+// POST /api/attendance/selfie -> absen karyawan (wajib lokasi + selfie)
+router.post("/selfie", async (req, res) => {
+  try {
+    const { employeeId, shift, location, selfie } = req.body || {};
+    const lat = Number(location?.lat);
+    const lng = Number(location?.lng);
+
+    if (!location || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ message: "Titik lokasi wajib diisi." });
+    }
+    if (!String(selfie || "").startsWith("data:image/jpeg;base64,")) {
+      return res.status(400).json({ message: "Foto selfie wajib diisi." });
+    }
+
+    const emp = employeeId && (await Employee.findById(employeeId));
+    if (!emp || emp.status !== "Active") {
+      return res.status(400).json({ message: "Data karyawan tidak ditemukan atau nonaktif." });
+    }
+
+    // Tanggal & jam diambil dari server (WIB), bukan dari HP karyawan
+    const now = new Date();
+    const zone = { timeZone: "Asia/Jakarta" };
+    const date = now.toLocaleDateString("en-CA", zone);
+    const checkIn = now.toLocaleTimeString("en-GB", {
+      ...zone,
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    if (await Attendance.exists({ employeeId: emp._id, date })) {
+      return res.status(409).json({ message: "Anda sudah absen hari ini." });
+    }
+
+    const created = await Attendance.create({
+      employeeId: emp._id,
+      employeeName: emp.name,
+      employeeEmail: emp.email,
+      division: emp.division,
+      date,
+      checkIn,
+      status: "Hadir",
+      shift,
+      location: { lat, lng, accuracy: Number(location.accuracy) || 0 },
+      selfie,
+      notes: "Absen mandiri (lokasi + selfie)",
+    });
+
+    res.status(201).json(created);
+  } catch (err) {
+    res.status(400).json({ message: err.message || "Gagal mencatat absensi." });
   }
 });
 

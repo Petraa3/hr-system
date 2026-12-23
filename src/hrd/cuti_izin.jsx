@@ -1,3 +1,4 @@
+import Popup, { askConfirm } from "../components/Popup";
 import { useEffect, useState } from "react";
 import { Check, X, Plus, RefreshCw } from "lucide-react";
 import {
@@ -82,7 +83,7 @@ export default function CutiIzinPage({ onDataChange }) {
 
   async function handleDecision(row, status) {
     const isApprove = status === "Approved";
-    const ok = window.confirm(
+    const ok = await askConfirm(
       isApprove
         ? `Apakah Anda yakin ingin Approve pengajuan ${row.type} milik ${row.employeeName} (${row.startDate} s/d ${row.endDate})?`
         : `Apakah Anda yakin ingin menolak pengajuan ${row.type} milik ${row.employeeName}?`
@@ -109,19 +110,19 @@ export default function CutiIzinPage({ onDataChange }) {
   }
 
   return (
-    <div className="w-full max-w-full min-w-0 overflow-x-hidden space-y-5">
+    <div className="w-full min-w-0 space-y-5">
       {/* Header */}
-      <div className="rounded-[28px] neu-raised p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-600 truncate">
-            Chandari Heaven • Persetujuan
+      <div className="flex flex-wrap items-center justify-between gap-4 text-left">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+            Chandari Heaven • HR • <span className="text-neutral-800">Cuti &amp; Izin</span>
           </p>
-          <h1 className="text-2xl md:text-3xl font-bold text-neutral-900 mt-0.5 truncate">
-            Cuti &amp; Izin
+          <h1 className="mt-1 text-2xl md:text-3xl font-bold text-neutral-900">
+            Dashboard HR
           </h1>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -143,17 +144,9 @@ export default function CutiIzinPage({ onDataChange }) {
         </div>
       </div>
 
-      {info && (
-        <div className="rounded-2xl neu-inset px-4 py-2.5 text-xs font-semibold text-emerald-800">
-          {info}
-        </div>
-      )}
+      <Popup message={info} type="success" onClose={() => setInfo("")} />
 
-      {error && (
-        <div className="rounded-2xl neu-inset px-4 py-2.5 text-xs font-semibold text-red-800">
-          {error}
-        </div>
-      )}
+      <Popup message={error} type="error" onClose={() => setError("")} />
 
       {/* Form Pengajuan (2 baris proporsional, tidak memaksa lebar) */}
       <form
@@ -261,15 +254,16 @@ export default function CutiIzinPage({ onDataChange }) {
 
       {/* Tabel Compact (table-fixed agar pas di lebar container) */}
       <div className="rounded-[28px] neu-raised p-5 overflow-x-auto">
-        <table className="w-full table-fixed text-left text-xs">
+        <table className="w-full min-w-[860px] table-fixed text-left text-xs">
           <thead>
             <tr className="border-b border-neutral-300 text-neutral-600">
-              <th className="w-[22%] py-2.5 pr-2">Karyawan</th>
-              <th className="w-[18%] py-2.5 pr-2">Bagian</th>
-              <th className="w-[10%] py-2.5 pr-2">Jenis</th>
-              <th className="w-[20%] py-2.5 pr-2">Periode</th>
-              <th className="w-[12%] py-2.5 pr-2">Status</th>
-              <th className="w-[18%] py-2.5 text-right">Aksi</th>
+              <th className="w-[16%] py-2.5 pr-2">Karyawan</th>
+              <th className="w-[14%] py-2.5 pr-2">Bagian</th>
+              <th className="w-[8%] py-2.5 pr-2">Jenis</th>
+              <th className="w-[18%] py-2.5 pr-2">Periode</th>
+              <th className="w-[18%] py-2.5 pr-2">Keterangan</th>
+              <th className="w-[10%] py-2.5 pr-2">Status</th>
+              <th className="w-[16%] py-2.5 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -284,6 +278,9 @@ export default function CutiIzinPage({ onDataChange }) {
                   <td className="py-2.5 pr-2 truncate">{row.type}</td>
                   <td className="py-2.5 pr-2 tabular-nums truncate">
                     {row.startDate} s/d {row.endDate}
+                  </td>
+                  <td className="py-2.5 pr-2 text-neutral-600 whitespace-pre-line break-words">
+                    {row.reason || "-"}
                   </td>
                   <td className="py-2.5 pr-2 font-bold truncate">{row.status}</td>
                   <td className="py-2.5 text-right">
@@ -317,7 +314,7 @@ export default function CutiIzinPage({ onDataChange }) {
             })}
             {!loading && items.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-6 text-center text-neutral-500">
+                <td colSpan={7} className="py-6 text-center text-neutral-500">
                   Belum ada pengajuan cuti/izin.
                 </td>
               </tr>

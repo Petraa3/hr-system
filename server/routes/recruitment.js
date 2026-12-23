@@ -1,4 +1,7 @@
 const express = require("express");
+
+const bcrypt = require("bcryptjs");
+const User = require("../models/User");
 const JobRequest = require("../models/JobRequest");
 const Employee = require("../models/Employee");
 const {
@@ -245,10 +248,20 @@ router.patch("/:id/candidates/:candidateId", async (req, res) => {
   }
 });
 
-// POST /api/recruitment/:id/onboard -> buat Employee + akun login otomatis
+// POST /api/recruitment/:id/onboard -> buat Employee + akun login (pakai input HR jika ada)
 router.post("/:id/onboard", async (req, res) => {
   try {
-    const { candidateId, salary } = req.body || {};
+    const {
+      candidateId,
+      salary,
+      name,
+      originAddress,
+      email,
+      phone,
+      username: rawUsername,
+      password: rawPassword,
+    } = req.body || {};
+
     const job = await JobRequest.findById(req.params.id);
     if (!job) {
       return res
@@ -287,26 +300,71 @@ router.post("/:id/onboard", async (req, res) => {
       });
     }
 
-    const rawSalary =
+    const finalName = String(name ?? cand.name).trim();
+    if (!finalName) {
+      return res.status(400).json({ message: "Nama lengkap wajib diisi." });
+    }
+
+    const parsedSalary =
       salary !== undefined ? Number(salary) : Number(cand.offeredSalary);
     const finalSalary =
-      Number.isFinite(rawSalary) && rawSalary >= 0 ? rawSalary : 0;
+      Number.isFinite(parsedSalary) && parsedSalary >= 0 ? parsedSalary : 0;
 
-    const username = await generateUniqueUsername(Employee, cand.name);
-    const temporaryPassword = generateTempPassword();
+        const requestedUsername = String(rawUsername || "")
+      .trim()
+      .toLowerCase();
+
+    // Cek username di "users" (dipakai login) dan "employees"
+    const isTaken = async (name) =>
+      (await User.exists({ username: name })) ||
+      (await Employee.exists({ username: name }));
+
+    if (requestedUsername && (await isTaken(requestedUsername))) {
+      return res
+        .status(409)
+        .json({ message: `Username "${requestedUsername}" sudah digunakan.` });
+    }
+
+    let username =
+      requestedUsername || (await generateUniqueUsername(Employee, finalName));
+    const base = username;
+    for (let n = 1; await isTaken(username); n += 1) username = `${base}.${n}`;
+
+    const finalPassword =
+      rawPassword && String(rawPassword).length >= 6
+        ? String(rawPassword)
+        : generateTempPassword();
 
     const employee = await Employee.create({
-      name: cand.name,
+      name: finalName,
       division: job.division,
       position: job.position,
       salary: finalSalary,
-      phone: cand.phone || "",
+      email: String(email || "").trim(),
+      phone: String(phone ?? cand.phone ?? "").trim(),
+      originAddress: String(originAddress || "").trim(),
       status: "Active",
       username,
-      passwordHash: hashPassword(temporaryPassword),
-      mustChangePassword: true,
     });
 
+    // Akun login disimpan di "users"
+    try {
+      await User.create({
+        employeeId: employee._id,
+        role: "karyawan",
+        username,
+        passwordHash: await bcrypt.hash(finalPassword, 10),
+        displayName: finalName,
+        division: job.division,
+        position: job.position,
+        mustChangePassword: false,
+      });
+    } catch (accountError) {
+      await employee.deleteOne();
+      throw accountError;
+    }
+    
+    cand.name = finalName;
     cand.offeredSalary = finalSalary;
     cand.hiredEmployeeId = employee._id;
     job.hiredCount = hiredCount + 1;
@@ -317,15 +375,16 @@ router.post("/:id/onboard", async (req, res) => {
     await job.save();
 
     res.status(201).json({
-      message: `${cand.name} berhasil di-onboarding sebagai karyawan.`,
+      message: `${finalName} berhasil di-onboarding sebagai karyawan.`,
       employee,
-      credentials: {
-        username,
-        temporaryPassword,
-      },
       item: job,
     });
   } catch (err) {
+    if (err?.code === 11000) {
+      return res
+        .status(409)
+        .json({ message: "Username sudah terdaftar di sistem." });
+    }
     res.status(400).json({
       message: err.message || "Gagal melakukan onboarding.",
       details: formatValidationErrors(err),

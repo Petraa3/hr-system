@@ -6,7 +6,6 @@ import {
   ClipboardList,
   ArrowUpRight,
   RefreshCw,
-  TrendingUp,
   Layers,
 } from "lucide-react";
 import { getDashboardSummary } from "../services/api";
@@ -98,29 +97,24 @@ export default function Dashboard({ onNavigate }) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-[32px] neu-raised p-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full neu-inset text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-700">
-            <TrendingUp className="w-3.5 h-3.5 text-neutral-900" />
-            <span>Chandari Heaven • F&amp;B Operations</span>
-          </div>
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-neutral-900 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-4 text-left">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+            Chandari Heaven • HR • <span className="text-neutral-800">Dashboard</span>
+          </p>
+          <h1 className="mt-1 text-2xl md:text-3xl font-bold text-neutral-900">
             Dashboard HR
           </h1>
-          <p className="text-xs text-neutral-600">
-            Ringkasan headcount, estimasi gaji bulanan, dan porsi beban kerja
-            tiap bagian dari MongoDB.
-          </p>
         </div>
 
         <button
           type="button"
           onClick={loadSummary}
           disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full neu-btn text-xs font-semibold text-neutral-900 disabled:opacity-60 cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full neu-btn text-xs font-semibold text-neutral-900 disabled:opacity-60 cursor-pointer"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>{loading ? "Memuat..." : "Segarkan Data"}</span>
+          <span>Segarkan</span>
         </button>
       </div>
 

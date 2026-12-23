@@ -49,26 +49,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!user || (user.role !== "hr" && user.role !== "manajemen")) {
-      setDashboardCounts({ pendingLeave: 0, openRecruitment: 0 });
-      return;
-    }
-
-    let active = true;
-    getDashboardSummary()
-      .then((data) => {
-        if (active && data?.counts) {
-          setDashboardCounts({
-            pendingLeave: Number(data.counts.pendingLeave || 0),
-            openRecruitment: Number(data.counts.openRecruitment || 0),
-          });
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      active = false;
-    };
+    refreshCounts();
   }, [user, activeMenu]);
 
   function handleLogout() {
@@ -98,7 +79,6 @@ export default function App() {
         );
       case "rekap":
         return <RekapBulananPage />;
-      case "dashboard":
       default:
         return <Dashboard onNavigate={setActiveMenu} />;
     }
@@ -134,40 +114,43 @@ export default function App() {
               activeMenu={activeMenu}
               counts={dashboardCounts}
               onSelectMenu={setActiveMenu}
+              onLogout={handleLogout}
             />
           )}
 
           <main className="flex-1 h-full min-w-0 p-6 md:p-8 overflow-y-auto space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full neu-inset text-xs font-semibold text-neutral-800">
-                <Shield className="w-3.5 h-3.5 text-neutral-700" />
-                <span>
-                  {user.displayName} ({user.username})
-                </span>
-              </div>
+            {user.role !== "hr" && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full neu-inset text-xs font-semibold text-neutral-800">
+                  <Shield className="w-3.5 h-3.5 text-neutral-700" />
+                  <span>
+                    {user.displayName} ({user.username})
+                  </span>
+                </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {user.role === "karyawan" &&
-                  (user.passwordChangedCount || 0) < 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowChangePw(true)}
-                      className="px-4 py-1.5 rounded-full neu-btn text-xs font-semibold text-neutral-900 cursor-pointer"
-                    >
-                      Ganti Password (1x)
-                    </button>
-                  )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {user.role === "karyawan" &&
+                    (user.passwordChangedCount || 0) < 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowChangePw(true)}
+                        className="px-4 py-1.5 rounded-full neu-btn text-xs font-semibold text-neutral-900 cursor-pointer"
+                      >
+                        Ganti Password (1x)
+                      </button>
+                    )}
 
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full neu-btn text-xs font-semibold text-red-800 cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Keluar</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full neu-btn text-xs font-semibold text-red-800 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Keluar</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {user.role === "hr" && renderHrContent()}
             {user.role === "manajemen" && <Dashboard onNavigate={setActiveMenu} />}

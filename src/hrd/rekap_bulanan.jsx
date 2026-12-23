@@ -158,13 +158,13 @@ export default function RekapBulananPage() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-[32px] neu-raised p-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 text-left">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-600">
-            Chandari Heaven • Finalisasi Periode
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+            Chandari Heaven • HR • <span className="text-neutral-800">Rekap Bulanan</span>
           </p>
-          <h1 className="text-3xl font-bold text-neutral-900 mt-1">
-            Rekap Bulanan Karyawan
+          <h1 className="mt-1 text-2xl md:text-3xl font-bold text-neutral-900">
+            Dashboard HR
           </h1>
         </div>
 

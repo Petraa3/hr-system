@@ -1,3 +1,5 @@
+import { apiFetch } from "./http";
+
 const SESSION_KEY = "chandari_auth_session_v2";
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -50,7 +52,7 @@ export async function loginAccount(username, password) {
 }
 
 export async function provisionEmployeeAccount(payload) {
-  const res = await fetch(`${API_BASE}/api/auth/provision-employee`, {
+  const res = await apiFetch(`${API_BASE}/api/auth/provision-employee`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -63,7 +65,7 @@ export async function provisionEmployeeAccount(payload) {
 }
 
 export async function changePasswordOnce(userId, currentPassword, newPassword) {
-  const res = await fetch(`${API_BASE}/api/auth/change-password-once`, {
+  const res = await apiFetch(`${API_BASE}/api/auth/change-password-once`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ userId, currentPassword, newPassword }),

@@ -1,3 +1,4 @@
+import Popup, { askConfirm } from "../components/Popup";
 import { useEffect, useState } from "react";
 import {
   Check,
@@ -9,6 +10,8 @@ import {
   UserPlus,
   Briefcase,
   X,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import {
   getRecruitment,
@@ -32,6 +35,16 @@ function formatRupiah(value) {
   return `Rp ${Number(value || 0).toLocaleString("id-ID")}`;
 }
 
+function suggestUsername(name = "") {
+  return (
+    String(name)
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, "")
+      .trim()
+      .replace(/\s+/g, ".") || "karyawan"
+  );
+}
+
 export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -49,6 +62,19 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
     notes: "",
   });
   const [salaryDrafts, setSalaryDrafts] = useState({});
+
+  // Modal Form Onboarding Karyawan Baru
+  const [onboardingTarget, setOnboardingTarget] = useState(null); // { job, cand }
+  const [onboardForm, setOnboardForm] = useState({
+    name: "",
+    originAddress: "",
+    email: "",
+    phone: "",
+    salary: "",
+    username: "",
+    password: "",
+  });
+  const [showOnboardPassword, setShowOnboardPassword] = useState(false);
 
   const activeJob = items.find((row) => row._id === activeJobId) || null;
 
@@ -91,7 +117,7 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
     if (nextCount < Math.max(1, hired)) return;
 
     const actionLabel = delta > 0 ? "Tambah" : "Kurangi";
-    const ok = window.confirm(
+    const ok = await askConfirm(
       `${actionLabel} jumlah ${row.position} (${row.division}) dari ${current} menjadi ${nextCount} orang?`
     );
     if (!ok) return;
@@ -115,7 +141,7 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
   }
 
   async function handleApprove(row) {
-    const ok = window.confirm(
+    const ok = await askConfirm(
       `Setujui kebutuhan rekrutmen ${row.position} (${row.headcountNeeded} orang) untuk bagian ${row.division}?`
     );
     if (!ok) return;
@@ -139,7 +165,7 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
   }
 
   async function handleDelete(row) {
-    const ok = window.confirm(
+    const ok = await askConfirm(
       `Hapus pengajuan ${row.position} dari bagian ${row.division}?`
     );
     if (!ok) return;
@@ -210,12 +236,39 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
     }
   }
 
-  async function handleOnboard(job, cand) {
+  function openOnboardingModal(job, cand) {
     const agreedSalary = Number(salaryDrafts[cand._id] ?? cand.offeredSalary) || 0;
-    const ok = window.confirm(
-      `Onboarding "${cand.name}" sebagai karyawan ${job.position} (${job.division}) dengan gaji ${formatRupiah(agreedSalary)}/bulan?`
-    );
-    if (!ok) return;
+    setOnboardingTarget({ job, cand });
+    setShowOnboardPassword(false);
+    setOnboardForm({
+      name: cand.name || "",
+      originAddress: "",
+      email: "",
+      phone: cand.phone || "",
+      salary: String(agreedSalary),
+      username: suggestUsername(cand.name),
+      password: "",
+    });
+  }
+
+  async function handleSubmitOnboarding(e) {
+    e.preventDefault();
+    if (!onboardingTarget) return;
+
+    const { job, cand } = onboardingTarget;
+    const cleanName = onboardForm.name.trim();
+    const cleanUsername = onboardForm.username.trim().toLowerCase();
+    const cleanPassword = onboardForm.password;
+    const finalSalary = Math.max(0, Number(onboardForm.salary) || 0);
+
+    if (!cleanName || !cleanUsername) {
+      setError("Nama lengkap dan username wajib diisi.");
+      return;
+    }
+    if (cleanPassword.length < 6) {
+      setError("Password akun karyawan minimal 6 karakter.");
+      return;
+    }
 
     try {
       setError("");
@@ -224,12 +277,19 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
 
       const res = await onboardRecruitmentCandidate(job._id, {
         candidateId: cand._id,
-        salary: agreedSalary,
+        name: cleanName,
+        originAddress: onboardForm.originAddress.trim(),
+        email: onboardForm.email.trim(),
+        phone: onboardForm.phone.trim(),
+        salary: finalSalary,
+        username: cleanUsername,
+        password: cleanPassword,
       });
 
+      setOnboardingTarget(null);
       setInfo(
         res?.message ||
-          `${cand.name} berhasil masuk ke Data Karyawan.`
+          `${cleanName} berhasil di-onboarding sebagai ${job.position} (${job.division}).`
       );
       await load();
       onDataChange?.();
@@ -243,18 +303,14 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-[32px] neu-raised p-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 text-left">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-600">
-            Chandari Heaven • Pipeline Rekrutmen &amp; Onboarding
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+            Chandari Heaven • HR • <span className="text-neutral-800">Rekrutmen</span>
           </p>
-          <h1 className="text-3xl font-bold text-neutral-900 mt-1">
-            Rekrutmen
+          <h1 className="mt-1 text-2xl md:text-3xl font-bold text-neutral-900">
+            Dashboard HR
           </h1>
-          <p className="text-xs text-neutral-600 mt-1">
-            Alur: Permintaan Kabag → Approve HR → Kandidat &amp; Diskusi Gaji →
-            Onboarding ke Data Karyawan.
-          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -278,17 +334,9 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
         </div>
       </div>
 
-      {info && (
-        <div className="rounded-2xl neu-inset px-4 py-3 text-xs font-semibold text-emerald-800">
-          {info}
-        </div>
-      )}
+      <Popup message={info} type="success" onClose={() => setInfo("")} />
 
-      {error && (
-        <div className="rounded-2xl neu-inset px-4 py-3 text-xs font-semibold text-red-800">
-          {error}
-        </div>
-      )}
+      <Popup message={error} type="error" onClose={() => setError("")} />
 
       {/* Tabel 1: Permintaan Masuk dari Kepala Bagian */}
       <div className="rounded-[32px] neu-raised p-6 space-y-4 overflow-x-auto">
@@ -307,7 +355,6 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
               <th className="py-3 pr-4">Bagian</th>
               <th className="py-3 pr-4">Posisi</th>
               <th className="py-3 pr-4">Jumlah</th>
-              <th className="py-3 pr-4">Diajukan Oleh</th>
               <th className="py-3 text-right">Aksi</th>
             </tr>
           </thead>
@@ -320,8 +367,14 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
                   <td className="py-3 pr-4 font-semibold text-neutral-900">
                     {row.division}
                   </td>
-                  <td className="py-3 pr-4 font-semibold text-neutral-900">
+                  <td className="py-3 pr-4 font-semibold text-neutral-900 min-w-[220px]">
                     {row.position}
+                    <span className="mt-1 block text-[11px] font-normal text-neutral-600 whitespace-pre-line break-words">
+                      Alasan: {row.notes || "-"}
+                    </span>
+                    <span className="block text-[11px] font-normal text-neutral-500">
+                      Diajukan oleh: {row.requestedBy || "Kepala Bagian"}
+                    </span>
                   </td>
                   <td className="py-3 pr-4 tabular-nums">
                     <div className="inline-flex items-center gap-1.5">
@@ -345,9 +398,6 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
                         <Plus className="w-3 h-3" />
                       </button>
                     </div>
-                  </td>
-                  <td className="py-3 pr-4 text-neutral-600">
-                    {row.requestedBy || "Kepala Bagian"}
                   </td>
                   <td className="py-3 text-right space-x-2 whitespace-nowrap">
                     <button
@@ -374,7 +424,7 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
             })}
             {!loading && openItems.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-6 text-center text-neutral-500">
+                <td colSpan={4} className="py-6 text-center text-neutral-500">
                   Tidak ada permintaan baru menunggu approve.
                 </td>
               </tr>
@@ -383,7 +433,7 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
         </table>
       </div>
 
-      {/* Tabel 2: Pipeline Rekrutmen Aktif (Kandidat, Diskusi Gaji & Onboarding) */}
+      {/* Tabel 2: Pipeline Rekrutmen Aktif */}
       <div className="rounded-[32px] neu-raised p-6 space-y-4 overflow-x-auto">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-neutral-900">
@@ -417,8 +467,14 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
                   <td className="py-3 pr-4 font-semibold text-neutral-900">
                     {row.division}
                   </td>
-                  <td className="py-3 pr-4 font-semibold text-neutral-900">
+                  <td className="py-3 pr-4 font-semibold text-neutral-900 min-w-[220px]">
                     {row.position}
+                    <span className="mt-1 block text-[11px] font-normal text-neutral-600 whitespace-pre-line break-words">
+                      Alasan: {row.notes || "-"}
+                    </span>
+                    <span className="block text-[11px] font-normal text-neutral-500">
+                      Diajukan oleh: {row.requestedBy || "Kepala Bagian"}
+                    </span>
                   </td>
                   <td className="py-3 pr-4 tabular-nums font-semibold">
                     {hired} / {needed} orang
@@ -489,7 +545,7 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
                   </span>
                 </p>
                 <h3 className="text-lg font-bold text-neutral-900">
-                  Kandidat &amp; Diskusi Gaji — {activeJob.position}
+                  Kandidat &amp; Diskusi Gaji | {activeJob.position}
                 </h3>
               </div>
               <button
@@ -502,7 +558,6 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
             </div>
 
             <div className="p-6 space-y-5 overflow-y-auto flex-1">
-              {/* Form Tambah Kandidat */}
               <form
                 onSubmit={handleAddCandidate}
                 className="rounded-2xl bg-white border border-neutral-200 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
@@ -568,7 +623,6 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
                 </button>
               </form>
 
-              {/* Daftar Kandidat */}
               <div className="space-y-2.5">
                 {(activeJob.candidates || []).map((cand) => {
                   const isOnboarded = Boolean(cand.hiredEmployeeId);
@@ -653,12 +707,12 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
                               (activeJob.hiredCount || 0) >=
                                 (activeJob.headcountNeeded || 1)
                             }
-                            onClick={() => handleOnboard(activeJob, cand)}
+                            onClick={() => openOnboardingModal(activeJob, cand)}
                             className="px-3.5 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 text-white font-semibold cursor-pointer"
                             title={
                               cand.stage !== "Accepted"
                                 ? "Set tahap ke Accepted dulu"
-                                : "Jadikan Karyawan"
+                                : "Isi form onboarding karyawan"
                             }
                           >
                             Onboarding
@@ -678,6 +732,214 @@ export default function RekrutmenPage({ onDataChange, onGoEmployees }) {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Modal Form Onboarding Karyawan Baru */}
+      {onboardingTarget && (
+        <div
+          className="fixed inset-0 z-[60] bg-neutral-950/65 flex items-center justify-center p-4 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOnboardingTarget(null);
+          }}
+        >
+          <form
+            onSubmit={handleSubmitOnboarding}
+            className="rounded-[28px] bg-[#f5f2ee] border border-neutral-300 shadow-2xl w-full max-w-xl overflow-hidden text-neutral-900"
+          >
+            <div className="px-6 py-4 bg-white/85 border-b border-neutral-200 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">
+                  Onboarding Karyawan Baru
+                </p>
+                <h3 className="text-lg font-bold text-neutral-900">
+                  {onboardingTarget.job.division} | {" "}
+                  {onboardingTarget.job.position}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOnboardingTarget(null)}
+                className="p-2 rounded-full bg-neutral-100 hover:bg-neutral-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  Nama Lengkap
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={onboardForm.name}
+                  onChange={(e) =>
+                    setOnboardForm({ ...onboardForm, name: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-300"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  Bagian 
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={onboardingTarget.job.division}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-100 border border-neutral-300 text-neutral-600"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  Posisi
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={onboardingTarget.job.position}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-100 border border-neutral-300 text-neutral-600"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  Asal / Alamat
+                </label>
+                <input
+                  type="text"
+                  value={onboardForm.originAddress}
+                  onChange={(e) =>
+                    setOnboardForm({
+                      ...onboardForm,
+                      originAddress: e.target.value,
+                    })
+                  }
+                  placeholder="Contoh: Yogyakarta"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-300"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  value={onboardForm.email}
+                  onChange={(e) =>
+                    setOnboardForm({ ...onboardForm, email: e.target.value })
+                  }
+                  placeholder="nama@email.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-300"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  No. HP / WA
+                </label>
+                <input
+                  type="text"
+                  value={onboardForm.phone}
+                  onChange={(e) =>
+                    setOnboardForm({ ...onboardForm, phone: e.target.value })
+                  }
+                  placeholder="08xxxxxxxxxx"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-300"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  Gaji Pokok / Bulan (Rp)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  value={onboardForm.salary}
+                  onChange={(e) =>
+                    setOnboardForm({ ...onboardForm, salary: e.target.value })
+                  }
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-300 tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  Username Login
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={onboardForm.username}
+                  onChange={(e) =>
+                    setOnboardForm({ ...onboardForm, username: e.target.value })
+                  }
+                  placeholder="contoh: pet"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-300 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-neutral-700 mb-1">
+                  Password Awal
+                </label>
+                <div className="relative">
+                  <input
+                    type={showOnboardPassword ? "text" : "password"}
+                    required
+                    minLength={6}
+                    value={onboardForm.password}
+                    onChange={(e) =>
+                      setOnboardForm({
+                        ...onboardForm,
+                        password: e.target.value,
+                      })
+                    }
+                    placeholder="Minimal 6 karakter"
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-white border border-neutral-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowOnboardPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-600 hover:text-neutral-900 cursor-pointer"
+                    title={showOnboardPassword ? "Sembunyikan" : "Tampilkan"}
+                  >
+                    {showOnboardPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-white/85 border-t border-neutral-200 flex items-center justify-end gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setOnboardingTarget(null)}
+                className="px-4 py-2 rounded-full neu-btn font-semibold cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={busyId === onboardingTarget.cand._id}
+                className="px-5 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 disabled:opacity-50 text-white font-semibold cursor-pointer"
+              >
+                {busyId === onboardingTarget.cand._id
+                  ? "Menyimpan..."
+                  : "Simpan & Onboarding"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

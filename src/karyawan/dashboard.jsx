@@ -1,29 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  MapPin,
-  Camera,
-  Calendar,
-  Clock,
-  CheckCircle2,
-  Send,
-  RefreshCw,
-} from "lucide-react";
+import AbsensiCard from "./AbsensiCard";
+import Popup from "../components/Popup";
+import { useEffect, useState } from "react";
+import { Calendar, Send, RefreshCw } from "lucide-react";
 import {
   getAttendance,
-  createAttendance,
   getLeaves,
   createLeave,
 } from "../services/api";
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
-}
-
-function nowTime() {
-  const d = new Date();
-  return `${String(d.getHours()).padStart(2, "0")}:${String(
-    d.getMinutes()
-  ).padStart(2, "0")}`;
 }
 
 function calcDays(start, end) {
@@ -44,15 +30,8 @@ export default function KaryawanDashboard({ user, currentEmployeeId }) {
       ? user.division
       : "Service/Floor";
 
-  const [shift, setShift] = useState("Pagi");
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
-  const [submittingAbsen, setSubmittingAbsen] = useState(false);
-
-  // Kamera (Face)
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
-  const [cameraOn, setCameraOn] = useState(false);
 
   // Form Cuti & Izin
   const [leaveForm, setLeaveForm] = useState({
@@ -103,125 +82,7 @@ export default function KaryawanDashboard({ user, currentEmployeeId }) {
 
   useEffect(() => {
     loadHistory();
-    return () => stopCamera();
   }, [employeeEmail, employeeName]);
-
-  function stopCamera() {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    setCameraOn(false);
-  }
-
-  async function startCamera() {
-    setErrorMsg("");
-    setStatusMsg("");
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-      setCameraOn(true);
-    } catch (err) {
-      setErrorMsg(
-        "Kamera tidak dapat diakses. Pastikan izin kamera aktif di browser."
-      );
-    }
-  }
-
-  async function handleAbsenLokasi() {
-    setErrorMsg("");
-    setStatusMsg("");
-
-    if (!navigator.geolocation) {
-      setErrorMsg("Browser ini tidak mendukung GPS/Lokasi.");
-      return;
-    }
-
-    setSubmittingAbsen(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          await createAttendance({
-            employeeId: currentEmployeeId || user?.employeeId || null,
-            employeeName,
-            employeeEmail,
-            division,
-            date: todayIso(),
-            shift,
-            status: "Hadir",
-            method: "location",
-            location: {
-              lat: pos.coords.latitude,
-              lng: pos.coords.longitude,
-              accuracy: Math.round(pos.coords.accuracy || 0),
-              label: "GPS Browser",
-            },
-            checkIn: nowTime(),
-            notes: "Absen via Lokasi GPS",
-          });
-          setStatusMsg("Absensi Lokasi berhasil terkirim ke HR.");
-          await loadHistory();
-        } catch (err) {
-          setErrorMsg(err.message || "Gagal mengirim absensi lokasi.");
-        } finally {
-          setSubmittingAbsen(false);
-        }
-      },
-      () => {
-        setSubmittingAbsen(false);
-        setErrorMsg("Izin lokasi ditolak atau GPS tidak aktif.");
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  }
-
-  async function handleAbsenFace() {
-    if (!videoRef.current || !cameraOn) {
-      await startCamera();
-      return;
-    }
-
-    setErrorMsg("");
-    setStatusMsg("");
-    setSubmittingAbsen(true);
-
-    try {
-      const video = videoRef.current;
-      const canvas = document.createElement("canvas");
-      canvas.width = 320;
-      canvas.height = 240;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const snapshot = canvas.toDataURL("image/jpeg", 0.6);
-
-      await createAttendance({
-        employeeId: currentEmployeeId || user?.employeeId || null,
-        employeeName,
-        employeeEmail,
-        division,
-        date: todayIso(),
-        shift,
-        status: "Hadir",
-        method: "face",
-        faceSnapshot: snapshot,
-        checkIn: nowTime(),
-        notes: "Absen via Kamera (Face)",
-      });
-
-      stopCamera();
-      setStatusMsg("Absensi Face berhasil terkirim ke HR.");
-      await loadHistory();
-    } catch (err) {
-      setErrorMsg(err.message || "Gagal mengirim absensi face.");
-    } finally {
-      setSubmittingAbsen(false);
-    }
-  }
 
   async function handleSubmitLeave(e) {
     e.preventDefault();
@@ -268,7 +129,7 @@ export default function KaryawanDashboard({ user, currentEmployeeId }) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-600">
             Chandari Heaven • {division}
           </p>
-          <h1 className="text-3xl font-bold text-neutral-900 mt-1">
+          <h1 className="page-title">
             Dashboard Karyawan
           </h1>
           <p className="text-xs text-neutral-600 mt-1">
@@ -288,94 +149,16 @@ export default function KaryawanDashboard({ user, currentEmployeeId }) {
         </button>
       </div>
 
-      {statusMsg && (
-        <div className="rounded-2xl neu-inset px-4 py-3 text-xs font-semibold text-emerald-800 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{statusMsg}</span>
-        </div>
-      )}
+      <Popup message={statusMsg} type="success" onClose={() => setStatusMsg("")} />
 
-      {errorMsg && (
-        <div className="rounded-2xl neu-inset px-4 py-3 text-xs font-semibold text-red-800">
-          {errorMsg}
-        </div>
-      )}
+      <Popup message={errorMsg} type="error" onClose={() => setErrorMsg("")} />
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {/* Blok 1: Absensi Lokasi / Face */}
-        <div className="rounded-[32px] neu-raised p-6 space-y-5">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-neutral-600">
-                Kehadiran Hari Ini
-              </p>
-              <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2 mt-0.5">
-                <Clock className="w-4 h-4" />
-                <span>Absensi Lokasi / Face</span>
-              </h2>
-            </div>
-
-            <select
-              value={shift}
-              onChange={(e) => setShift(e.target.value)}
-              className="px-4 py-2 rounded-full neu-inset text-xs font-semibold text-neutral-900 focus:outline-none"
-            >
-              <option value="Pagi">Shift Pagi</option>
-              <option value="Closing">Shift Closing</option>
-              <option value="Split">Shift Split</option>
-            </select>
-          </div>
-
-          {cameraOn && (
-            <div className="rounded-3xl neu-inset p-3 space-y-2">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-56 object-cover rounded-2xl bg-neutral-900"
-              />
-              <p className="text-[11px] text-center text-neutral-600">
-                Posisikan wajah di tengah frame, lalu tekan{" "}
-                <b>Kirim Absen Face</b>.
-              </p>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              disabled={submittingAbsen}
-              onClick={handleAbsenLokasi}
-              className="py-3 px-4 rounded-full bg-neutral-900 hover:bg-neutral-800 disabled:opacity-60 text-white text-xs font-semibold shadow-md flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <MapPin className="w-4 h-4" />
-              <span>Absen via Lokasi (GPS)</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={submittingAbsen}
-              onClick={handleAbsenFace}
-              className="py-3 px-4 rounded-full neu-btn disabled:opacity-60 text-neutral-900 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Camera className="w-4 h-4" />
-              <span>
-                {cameraOn ? "Kirim Absen Face" : "Buka Kamera (Face)"}
-              </span>
-            </button>
-          </div>
-
-          {cameraOn && (
-            <button
-              type="button"
-              onClick={stopCamera}
-              className="w-full py-2 rounded-full text-xs font-semibold text-neutral-600 hover:text-neutral-900 cursor-pointer"
-            >
-              Tutup Kamera
-            </button>
-          )}
-        </div>
+        {/* Blok 1: Absensi Lokasi + Selfie */}
+        <AbsensiCard
+          employeeId={currentEmployeeId || user?.employeeId}
+          onSuccess={loadHistory}
+        />
 
         {/* Blok 2: Pengajuan Cuti & Izin */}
         <form

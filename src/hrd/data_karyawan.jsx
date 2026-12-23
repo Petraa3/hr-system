@@ -1,3 +1,4 @@
+import Popup, { askConfirm } from "../components/Popup";
 import { useEffect, useState } from "react";
 import {
   Users,
@@ -228,7 +229,9 @@ export default function DataEmployees() {
         const created = await createDataEmployee(payload);
         const employeeId = created?._id || created?.id || `emp-${Date.now()}`;
 
-        const provisioned = provisionEmployeeAccount({
+        let provisioned;
+        try {
+          provisioned = await provisionEmployeeAccount({
           username: cleanUsername,
           initialPassword: cleanPassword,
           displayName: payload.name,
@@ -236,6 +239,10 @@ export default function DataEmployees() {
           position: payload.position,
           employeeId,
         });
+        } catch (accountError) {
+          await deleteDataEmployee(employeeId);
+          throw accountError;
+        }
 
         setEmployees((prev) => [created, ...prev]);
         setIssuedCredential({
@@ -267,7 +274,7 @@ export default function DataEmployees() {
   }
 
   async function handleDelete(emp) {
-    const yakin = window.confirm(`Hapus data karyawan "${emp.name}"?`);
+    const yakin = await askConfirm(`Hapus data karyawan "${emp.name}"?`);
     if (!yakin) return;
 
     try {
@@ -303,6 +310,17 @@ export default function DataEmployees() {
       }}
       className="space-y-5"
     >
+      {/* Header */}
+      <div className="text-left">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+          Chandari Heaven • HR •{" "}
+          <span className="text-neutral-800">Data Karyawan</span>
+        </p>
+        <h1 className="mt-1 text-2xl md:text-3xl font-bold text-neutral-900">
+          Dashboard HR
+        </h1>
+      </div>
+
       {/* Top Pill Bar Neumorphism */}
       <div className="rounded-full neu-soft px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -419,11 +437,7 @@ export default function DataEmployees() {
       )}
 
       {/* Pesan Error */}
-      {error && (
-        <div className="p-4 rounded-3xl bg-red-50 border border-red-200 text-sm text-red-800 font-semibold">
-          {error}
-        </div>
-      )}
+      <Popup message={error} type="error" onClose={() => setError("")} />
 
       {/* Main Neumorphism Table Card */}
       <div className="rounded-[32px] neu-raised p-5 md:p-6 space-y-4">
@@ -432,9 +446,9 @@ export default function DataEmployees() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-600">
               Employee Records
             </p>
-            <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-neutral-900 mt-0.5">
+            <h2 className="text-lg font-bold text-neutral-900">
               Data Karyawan
-            </h1>
+            </h2>
           </div>
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-700">
             <span>CRUD Active</span>

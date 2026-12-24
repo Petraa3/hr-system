@@ -14,6 +14,8 @@ import LoginPage from "./components/LoginPage";
 import ChangePasswordModal from "./components/ChangePasswordModal";
 import { getSession, setSession } from "./services/auth";
 import { getDashboardSummary } from "./services/api";
+import KnowledgeChatbot from "./hrd/knowledge_chatbot";
+import ChatWidget from "./components/ChatWidget";
 
 export default function App() {
   const [user, setUser] = useState(() => getSession());
@@ -79,6 +81,8 @@ export default function App() {
         );
       case "rekap":
         return <RekapBulananPage />;
+      case "knowledge":
+        return <KnowledgeChatbot />;
       default:
         return <Dashboard onNavigate={setActiveMenu} />;
     }
@@ -160,6 +164,8 @@ export default function App() {
           </main>
         </div>
       )}
+
+      {user && <ChatWidget />}
 
       {user?.role === "karyawan" && showChangePw && (
         <ChangePasswordModal

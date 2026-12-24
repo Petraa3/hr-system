@@ -17,6 +17,7 @@ const menuItems = [
   { id: "cuti", label: "Cuti & Izin", icon: Calendar, badgeKey: "pendingLeave" },
   { id: "rekrutmen", label: "Rekrutmen", icon: UserPlus, badgeKey: "openRecruitment" },
   { id: "rekap", label: "Rekap Bulanan", icon: FileSpreadsheet },
+  { id: "knowledge", label: "Knowledge Chatbot", icon: KeyRound },
 ];
 
 export default function Sidebar({

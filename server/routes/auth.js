@@ -1,6 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
+const { createToken } = require("../utils/token");
 
 const router = express.Router();
 
@@ -55,7 +56,7 @@ router.post("/login", async (req, res) => {
         .json({ message: "Email/username atau password tidak sesuai." });
     }
 
-    return res.json({ user: toSafeUser(user) });
+    return res.json({ user: { ...toSafeUser(user), token: createToken(user) } });
   } catch (err) {
     return res.status(500).json({ message: err.message || "Gagal login." });
   }

@@ -1,36 +1,28 @@
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
-const dotenv = require("dotenv");
 const { connectDB } = require("./config/db");
 
 const Employee = require("./models/Employee");
 const LeaveRequest = require("./models/LeaveRequest");
 const JobRequest = require("./models/JobRequest");
 
-const authRoutes = require("./routes/auth");
-const employeesRoutes = require("./routes/employees");
-const leavesRoutes = require("./routes/leaves");
-const recruitmentRoutes = require("./routes/recruitment");
-const attendanceRoutes = require("./routes/attendance");
-const reportsRoutes = require("./routes/reports");
-
-dotenv.config();
-
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "2mb" })); // foto selfie butuh batas lebih besar
 
 app.get("/", (req, res) => {
   res.json({ status: "ok", database: "hr_system" });
 });
 
-// Routes utama (tanpa duplikasi)
-app.use("/api/auth", authRoutes);
-app.use("/api/employees", employeesRoutes);
-app.use("/api/leaves", leavesRoutes);
-app.use("/api/recruitment", recruitmentRoutes);
-app.use("/api/attendance", attendanceRoutes);
-app.use("/api/reports", reportsRoutes);
+app.use("/api/auth", require("./routes/auth"));
+app.use("/api/employees", require("./routes/employees"));
+app.use("/api/leaves", require("./routes/leaves"));
+app.use("/api/recruitment", require("./routes/recruitment"));
+app.use("/api/attendance", require("./routes/attendance"));
+app.use("/api/reports", require("./routes/reports"));
+app.use("/api/chatbot", require("./routes/chatbot"));
 
 // Ringkasan dashboard HR
 app.get("/api/dashboard/summary", async (req, res) => {
@@ -71,7 +63,9 @@ app.get("/api/dashboard/summary", async (req, res) => {
         },
       ]),
       LeaveRequest.countDocuments({ status: "Pending" }),
-      JobRequest.countDocuments({ status: { $in: ["Open", "Approved", "Interview"] } }),
+      JobRequest.countDocuments({
+        status: { $in: ["Open", "Approved", "Interview"] },
+      }),
     ]);
 
     const divisionMap = new Map(divisionAgg.map((d) => [d._id, d]));
@@ -91,10 +85,7 @@ app.get("/api/dashboard/summary", async (req, res) => {
       inactiveEmployees: Math.max(0, totalEmployees - activeEmployees),
       monthlySalaryTotal: salaryAgg[0]?.totalSalary || 0,
       byDivision,
-      counts: {
-        pendingLeave,
-        openRecruitment,
-      },
+      counts: { pendingLeave, openRecruitment },
     });
   } catch (err) {
     res.status(500).json({ message: err.message || "Gagal memuat ringkasan." });

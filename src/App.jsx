@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LogOut, Shield } from "lucide-react";
 import Sidebar from "./hrd/sidebar";
 import Dashboard from "./hrd/dashboard";
@@ -32,7 +32,7 @@ export default function App() {
     }
   }, [user]);
 
-  const refreshCounts = () => {
+  const refreshCounts = useCallback(() => {
     if (!user || (user.role !== "hr" && user.role !== "manajemen")) {
       setDashboardCounts({ pendingLeave: 0, openRecruitment: 0 });
       return;
@@ -48,11 +48,11 @@ export default function App() {
         }
       })
       .catch(() => {});
-  };
+  }, [user]);
 
   useEffect(() => {
     refreshCounts();
-  }, [user, activeMenu]);
+  }, [refreshCounts, activeMenu]);
 
   function handleLogout() {
     setSession(null);
@@ -111,6 +111,13 @@ export default function App() {
             onBackToPortal={handleLogout}
           />
         </div>
+      ) : user.role === "karyawan" ? (
+        <KaryawanDashboard
+          user={user}
+          currentEmployeeId={user.employeeId}
+          onLogout={handleLogout}
+          onChangePassword={() => setShowChangePw(true)}
+        />
       ) : (
         <div className="flex h-full w-full overflow-hidden">
           {user.role === "hr" && (
@@ -133,17 +140,6 @@ export default function App() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {user.role === "karyawan" &&
-                    (user.passwordChangedCount || 0) < 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowChangePw(true)}
-                        className="px-4 py-1.5 rounded-full neu-btn text-xs font-semibold text-neutral-900 cursor-pointer"
-                      >
-                        Ganti Password (1x)
-                      </button>
-                    )}
-
                   <button
                     type="button"
                     onClick={handleLogout}
@@ -158,9 +154,6 @@ export default function App() {
 
             {user.role === "hr" && renderHrContent()}
             {user.role === "manajemen" && <Dashboard onNavigate={setActiveMenu} />}
-            {user.role === "karyawan" && (
-              <KaryawanDashboard user={user} currentEmployeeId={user.employeeId} />
-            )}
           </main>
         </div>
       )}
@@ -173,6 +166,7 @@ export default function App() {
           forced={Boolean(user.mustChangePassword)}
           onClose={() => setShowChangePw(false)}
           onSuccess={(updatedUser) => {
+            setSession(updatedUser);
             setUser(updatedUser);
             setShowChangePw(false);
           }}

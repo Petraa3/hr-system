@@ -1,12 +1,19 @@
 import AbsensiCard from "./AbsensiCard";
 import Popup from "../components/Popup";
 import { useEffect, useState } from "react";
-import { Calendar, Send, RefreshCw } from "lucide-react";
+import { Calendar, Send, User, Clock, LogOut, KeyRound } from "lucide-react";
+import ProfilSaya from "./ProfilSaya";
 import {
   getAttendance,
   getLeaves,
   createLeave,
 } from "../services/api";
+
+const MENU = [
+  { id: "profil", label: "Profil Saya", icon: User },
+  { id: "kehadiran", label: "Kehadiran", icon: Clock },
+  { id: "cuti", label: "Cuti & Izin", icon: Calendar },
+];
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -20,7 +27,13 @@ function calcDays(start, end) {
   return diff > 0 ? diff : 1;
 }
 
-export default function KaryawanDashboard({ user, currentEmployeeId }) {
+export default function KaryawanDashboard({
+  user,
+  currentEmployeeId,
+  onLogout,
+  onChangePassword,
+}) {
+  const [tab, setTab] = useState("kehadiran");
   const employeeName = user?.displayName || "Karyawan";
   const employeeEmail = user?.email || user?.username || "";
   const division =
@@ -45,11 +58,9 @@ export default function KaryawanDashboard({ user, currentEmployeeId }) {
   // Riwayat milik karyawan
   const [myAttendance, setMyAttendance] = useState([]);
   const [myLeaves, setMyLeaves] = useState([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
 
   async function loadHistory() {
     try {
-      setLoadingHistory(true);
       const [attData, leaveData] = await Promise.all([
         getAttendance(),
         getLeaves(),
@@ -75,8 +86,6 @@ export default function KaryawanDashboard({ user, currentEmployeeId }) {
       );
     } catch {
       // biarkan silent agar UI tetap ringan
-    } finally {
-      setLoadingHistory(false);
     }
   }
 
@@ -121,45 +130,110 @@ export default function KaryawanDashboard({ user, currentEmployeeId }) {
     }
   }
 
+  const activeLabel = MENU.find((m) => m.id === tab).label;
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="rounded-[32px] neu-raised p-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-600">
-            Chandari Heaven • {division}
+    <div className="flex h-full w-full overflow-hidden">
+      <aside className="w-64 shrink-0 h-full neu-bg shadow-[8px_0_20px_rgba(166,154,142,0.35)]">
+        <div className="h-full flex flex-col px-4 py-6">
+          <div className="px-4 py-3.5 rounded-3xl bg-neutral-900 text-white mb-6">
+            <p className="text-sm font-bold truncate">{employeeName}</p>
+            <p className="text-xs text-white/75 truncate">{division}</p>
+          </div>
+
+          <nav className="flex-1 space-y-2">
+            {MENU.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-semibold cursor-pointer ${
+                  tab === id ? "neu-inset text-neutral-950" : "text-neutral-700"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="space-y-3 pt-4 border-t border-neutral-400/25">
+            {(user?.passwordChangedCount || 0) < 1 && (
+              <button
+                type="button"
+                onClick={onChangePassword}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full neu-btn text-xs font-semibold cursor-pointer"
+              >
+                <KeyRound className="w-4 h-4" /> Ganti Password (1x)
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onLogout}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full neu-btn text-sm font-semibold text-red-800 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" /> Keluar
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <main className="flex-1 min-w-0 h-full overflow-y-auto p-6 md:p-8 space-y-6">
+        <div className="text-left">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
+            Chandari Heaven • {division} • <span className="text-neutral-800">{activeLabel}</span>
           </p>
-          <h1 className="page-title">
+          <h1 className="mt-1 text-2xl md:text-3xl font-bold text-neutral-900">
             Dashboard Karyawan
           </h1>
-          <p className="text-xs text-neutral-600 mt-1">
-            {employeeName} {employeeEmail ? `• ${employeeEmail}` : ""}
-          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadHistory}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full neu-btn text-xs font-semibold text-neutral-900 cursor-pointer"
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${loadingHistory ? "animate-spin" : ""}`}
-          />
-          <span>Segarkan Riwayat</span>
-        </button>
-      </div>
+        {tab === "profil" && <ProfilSaya />}
 
       <Popup message={statusMsg} type="success" onClose={() => setStatusMsg("")} />
 
       <Popup message={errorMsg} type="error" onClose={() => setErrorMsg("")} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {/* Blok 1: Absensi Lokasi + Selfie */}
-        <AbsensiCard
-          employeeId={currentEmployeeId || user?.employeeId}
-          onSuccess={loadHistory}
-        />
+        {tab === "kehadiran" && (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+            <AbsensiCard
+              employeeId={currentEmployeeId || user?.employeeId}
+              onSuccess={loadHistory}
+            />
+        <div className="rounded-[32px] neu-raised p-6 space-y-3">
+          <h3 className="text-sm font-bold text-neutral-900">
+            Riwayat Absensi Terakhir
+          </h3>
+          <div className="space-y-2 max-h-60 overflow-y-auto">
+            {myAttendance.slice(0, 6).map((row) => (
+              <div
+                key={row._id}
+                className="rounded-2xl neu-soft px-4 py-2.5 flex items-center justify-between text-xs"
+              >
+                <div>
+                  <p className="font-semibold text-neutral-900">
+                    {row.date} • Shift {row.shift}
+                  </p>
+                  <p className="text-neutral-600">
+                    Metode: {row.method || "manual"} • Masuk:{" "}
+                    {row.checkIn || "-"}
+                  </p>
+                </div>
+                <span className="font-bold text-neutral-900">{row.status}</span>
+              </div>
+            ))}
+            {myAttendance.length === 0 && (
+              <p className="text-xs text-neutral-500">
+                Belum ada riwayat absensi.
+              </p>
+            )}
+          </div>
+        </div>
+          </div>
+        )}
 
+        {tab === "cuti" && (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
         {/* Blok 2: Pengajuan Cuti & Izin */}
         <form
           onSubmit={handleSubmitLeave}
@@ -234,40 +308,6 @@ export default function KaryawanDashboard({ user, currentEmployeeId }) {
             </button>
           </div>
         </form>
-      </div>
-
-      {/* Blok 3: Riwayat Singkat */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <div className="rounded-[32px] neu-raised p-6 space-y-3">
-          <h3 className="text-sm font-bold text-neutral-900">
-            Riwayat Absensi Terakhir
-          </h3>
-          <div className="space-y-2 max-h-60 overflow-y-auto">
-            {myAttendance.slice(0, 6).map((row) => (
-              <div
-                key={row._id}
-                className="rounded-2xl neu-soft px-4 py-2.5 flex items-center justify-between text-xs"
-              >
-                <div>
-                  <p className="font-semibold text-neutral-900">
-                    {row.date} • Shift {row.shift}
-                  </p>
-                  <p className="text-neutral-600">
-                    Metode: {row.method || "manual"} • Masuk:{" "}
-                    {row.checkIn || "-"}
-                  </p>
-                </div>
-                <span className="font-bold text-neutral-900">{row.status}</span>
-              </div>
-            ))}
-            {myAttendance.length === 0 && (
-              <p className="text-xs text-neutral-500">
-                Belum ada riwayat absensi.
-              </p>
-            )}
-          </div>
-        </div>
-
         <div className="rounded-[32px] neu-raised p-6 space-y-3">
           <h3 className="text-sm font-bold text-neutral-900">
             Status Pengajuan Cuti / Izin
@@ -296,7 +336,9 @@ export default function KaryawanDashboard({ user, currentEmployeeId }) {
             )}
           </div>
         </div>
-      </div>
+          </div>
+        )}
+      </main>
     </div>
   );
 }

@@ -157,7 +157,7 @@ router.post("/change-password-once", async (req, res) => {
     user.mustChangePassword = false;
     await user.save();
 
-    return res.json({ user: toSafeUser(user) });
+    return res.json({ user: { ...toSafeUser(user), token: createToken(user) } });
   } catch (err) {
     return res
       .status(500)

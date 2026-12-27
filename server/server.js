@@ -17,12 +17,13 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/auth", require("./routes/auth"));
-app.use("/api/employees", require("./routes/employees"));
+app.use("/api/employees", require("./utils/requireLogin"), require("./routes/employees"));
 app.use("/api/leaves", require("./routes/leaves"));
 app.use("/api/recruitment", require("./routes/recruitment"));
 app.use("/api/attendance", require("./routes/attendance"));
 app.use("/api/reports", require("./routes/reports"));
 app.use("/api/chatbot", require("./routes/chatbot"));
+app.use("/api/me", require("./routes/me"));
 
 // Ringkasan dashboard HR
 app.get("/api/dashboard/summary", async (req, res) => {

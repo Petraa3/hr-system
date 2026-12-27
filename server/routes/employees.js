@@ -11,6 +11,28 @@ const {
 
 const router = express.Router();
 
+// Hak akses per role (req.user diisi oleh requireLogin)
+router.use(async (req, res, next) => {
+  const { role, division, employeeId } = req.user;
+
+  if (role === "hr") return next();
+
+  if (role === "kepala_bagian" && req.method === "GET" && req.path === "/") {
+    try {
+      const items = await Employee.find({ division }).select("-salary");
+      return res.json(items);
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  const profilSendiri =
+    req.method === "PATCH" && req.path === `/${employeeId}/profile`;
+  if (role === "karyawan" && profilSendiri) return next();
+
+  res.status(403).json({ message: "Anda tidak punya akses." });
+});
+
 // POST /api/employees/login -> Login Portal Karyawan
 router.post("/login", async (req, res) => {
   try {

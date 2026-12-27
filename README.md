@@ -2,8 +2,6 @@
 
 Sistem informasi HR berbasis web untuk usaha F&B: data karyawan, absensi dengan lokasi dan selfie, cuti & izin, rekrutmen, serta chatbot yang menjawab pertanyaan dari dokumen perusahaan (RAG).
 
-> Status: proyek pengembangan dengan data dummy. Belum siap dipakai dengan data karyawan asli (lihat [Keterbatasan](#keterbatasan)).
-
 ## Fitur
 
 ### HR
@@ -134,13 +132,6 @@ Kamera dan lokasi hanya berfungsi di `localhost` atau HTTPS.
 | `karyawan` | Data dirinya sendiri |
 
 Bagian: Kitchen, Service/Floor, Facilities & Ambience, Inventory/Admin.
-
-## Keterbatasan
-- Sebagian besar endpoint API **belum memeriksa login dan role**. Hanya chatbot dan profil (`/api/me`) yang memeriksanya. Wajib dibereskan sebelum di-hosting.
-- Selfie disimpan sebagai foto, belum ada pencocokan wajah.
-- PDF hasil scan belum didukung (tanpa OCR).
-- Chatbot belum mengingat percakapan sebelumnya dan belum membaca data dari database.
-- Belum ada pengujian otomatis.
 
 ## Rencana Pengembangan
 - [ ] Autentikasi dan otorisasi di seluruh API

@@ -138,6 +138,3 @@ Bagian: Kitchen, Service/Floor, Facilities & Ambience, Inventory/Admin.
 - [ ] Pengujian otomatis
 - [ ] Chatbot dengan function calling untuk data HR
 - [ ] Deployment dengan HTTPS
-
-## Pembuat
-Petra Andhika Natanael — [GitHub](https://github.com/Petraa3) · [LinkedIn](https://linkedin.com/in/petraandhikanatanael)

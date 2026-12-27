@@ -1,4 +1,4 @@
-# HR System — Chandari Heaven
+# HR System | Chandari Heaven
 
 Sistem informasi HR berbasis web untuk usaha F&B: data karyawan, absensi dengan lokasi dan selfie, cuti & izin, rekrutmen, serta chatbot yang menjawab pertanyaan dari dokumen perusahaan (RAG).
 
